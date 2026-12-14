@@ -14,3 +14,5 @@ Temporary file to list out current issues, hopefully with the goal of fixing the
 
 - Seems optimized for fast internet for the most part, doesn't work well on slow internet/CPU PCs.
 - Can't be paused, stopped, and restarted -- even if it's sleeping most of the time -- as users wish
+- Uses Firefox manifest V2, not V3
+- - Only works on Firefox. No Chrome or Chromium-based browsers.
