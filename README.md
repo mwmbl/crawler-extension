@@ -60,4 +60,4 @@ The extension will be created in the `dist` folder. Then install by switching to
 - Click "Load Temporary Add-on"
 - Browse to the `dist` directory and double-click on `manifest.json`
 
-
+To see the logs, click on the Inspect button, and the usual developer tools window pops up. You can click on Console to see console logs, Storage > Extension Storage to see what's in local storage, etc.
