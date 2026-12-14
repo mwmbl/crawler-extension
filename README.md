@@ -45,10 +45,19 @@ Currently only Firefox is supported. Install from [Mozilla add-ons](https://addo
 
 How to build
 ------------
+
+Clone the repo, and then from the root directory:
+
 ```
-git clone https://github.com/mwmbl/crawler-extension.git
-cd crawler-extension
 npm install
 npm run build
 ```
-The extension will be created in the `dist` folder. Then install by going to `about:debugging` select "This Firefox" then "Load Temporary Add-on".
+
+The extension will be created in the `dist` folder. Then install by switching to Firefox:
+
+- Browse `about:debugging`
+- Select "This Firefox" from the left menu 
+- Click "Load Temporary Add-on"
+- Browse to the `dist` directory and double-click on `manifest.json`
+
+
