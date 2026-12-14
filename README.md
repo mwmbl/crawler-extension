@@ -1,11 +1,11 @@
 # An open source web crawler for the Mwmbl non-profit search engine - Firefox extension
 
-This is the next component in the [Mwmbl](https://mwmbl.org) non-profit search engine (see [discussion on Hacker News from December 2021](https://news.ycombinator.com/item?id=29690877)) project: a distributed crawler where the clients run in volunteer's browsers. This repo is for the Firefox extension, see also the [Crawler server](https://github.com/mwmbl/crawler-server), which is implemented in Python.
+This is part of the [Mwmbl](https://mwmbl.org) non-profit search engine project: a distributed crawler where the clients run in volunteer's browsers. This repo is for the Firefox extension, see also the [server](https://github.com/mwmbl/mwmbl), which is implemented in Python.
 
 Why?
 ----
 
-Our goal is to eventually build a search engine that can compete with commercial ones. Since we don't have very much money, we have to build things differently from commercial search engines. In particular, crawling the web is costly. That's why we are asking you to help us. If many people contribute a small amount of CPU and bandwidth, we can, in time, compete at a very low cost.
+Our goal is to eventually build a search engine that can compete with commercial ones. Since we don't have the same amount of funds, we have to build things differently from commercial search engines. In particular, crawling the web is costly. That's why we are asking you to help us. If many people contribute a small amount of CPU and bandwidth, we can compete at a very low cost.
 
 Screenshot
 ----------
@@ -16,18 +16,18 @@ Screenshot
 What it does
 ------------
 
-The pages crawled are determined by a central server at `api.crawler.mwmbl.org`. They are restricted to a [curated set of domains](https://github.com/mwmbl/mwmbl/blob/master/mwmbl/tinysearchengine/hn_top_domains_filtered.py) (currently determined by analysing Hacker News votes) and pages linked from those domains.
+**The extension respects your privacy.** It doesn't scan your browser history, read your searches, or access the pages you visit. Nothing about your browsing activity is monitored. Instead, it separately crawls a website every few minutes.
 
-The URLs to crawl are returned in batches from the central server. The browser extension then crawls each URL in turn. We currently use a single thread as we want to make use of minimal CPU and bandwidth of our supporters.
+The pages crawled are determined by a central server at `mwmbl.org`. They are mostly restricted to a [curated set of ~8000 domains](https://github.com/mwmbl/mwmbl/blob/main/mwmbl/hn_top_domains_filtered.py) (currently determined by analysing Hacker News votes) and pages linked from those domains.
 
-For each URL, it first checks if downloading is allowed by `robots.txt`. If it is, it then downloads the URL and attempts to extract the title and the beginning of the body text. An attempt is made to exclude boilerplate, but this is not 100% effective. The results are batched up and the completed batch is then sent to the central server.
+The URLs to crawl are returned in batches from the Mwmbl server. The browser extension then crawls each URL, one at a time, in order to minimize bandwidth and CPU used.
 
-The batches are stored in long term storage (currently Backblaze) for later indexing. Currently indexing is a manual process, so you won't necessarily see pages you've crawled in search results any time soon.
+For each URL, if downloading is allowed by `robots.txt`, the extension downloads the URL and attempts to extract the title and the beginning of the body text. The results are batched up together, and the completed batch is then sent to the central server.
 
 What do the emojis mean?
 ------------------------
 
-When you click the Mwmbl icon, you can get a view into what's happening with the crawler process. Emojis are used as a shorthand for various errors/issues encountered:
+When you click the Mwmbl extension icon, you can get a view into what's happening with the crawler process. Emojis are used as a shorthand for various situations:
 
  - 🤖 means the URL was blocked by `robots.txt`
  - ⏰ means the page timed out (we allow 3s for the page to load)
@@ -39,27 +39,25 @@ When you click the Mwmbl icon, you can get a view into what's happening with the
 Installation
 ------------
 
-Currently only Firefox is supported. Either install from [Mozilla add-ons](https://addons.mozilla.org/en-GB/firefox/addon/mwmbl-web-crawler/) or follow instructions below to build, then install by going to `about:debugging` select "This Firefox" then "Load Temporary Add-on".
+Currently only Firefox is supported. Install from [Mozilla add-ons](https://addons.mozilla.org/en-GB/firefox/addon/mwmbl-web-crawler/).
 
-
-How to deploy/customise your own crawler
-----------------------------------------
-
-If you want to run your own crawler you will first need to deploy the crawler server. This will run happily on Google Cloud Run. You will also need a Backblaze or AWS account for storing the crawled batches. Change this line in `background.js`:
-
-```
-const DOMAIN = 'https://api.crawler.mwmbl.org'
-```
-
-to point to your crawler server instance. If you want to customize the curated domains (these influence the type of pages crawled) then you can edit the `hn-top-domains.json` file.
 
 
 How to build
 ------------
+
+Clone the repo, and then from the root directory:
+
 ```
-git clone https://github.com/mwmbl/crawler-extension.git
-cd crawler-extension
 npm install
 npm run build
 ```
-The extension will be created in the `dist` folder.
+
+The extension will be created in the `dist` folder. Then install by switching to Firefox:
+
+- Browse `about:debugging`
+- Select "This Firefox" from the left menu 
+- Click "Load Temporary Add-on"
+- Browse to the `dist` directory and double-click on `manifest.json`
+
+To see the logs, click on the Inspect button, and the usual developer tools window pops up. You can click on Console to see console logs, Storage > Extension Storage to see what's in local storage, etc.
