@@ -1,0 +1,85 @@
+# Chrome / Manifest V3 Port Plan — crawler-extension
+
+Date: 2026-12-17
+
+## Context
+
+Chrome stable **no longer runs MV2 extensions at all** (phase-out completed mid-2025).
+Firefox still supports MV2 indefinitely (no end date announced), and also supports MV3.
+=> MV3 is not optional if Chrome support is wanted; the real question is scope/sequencing.
+
+## Current architecture (as of this plan)
+
+- `public/manifest.json`: MV2, `"background": {"persistent": true}`, `browser_action`,
+  broad permissions `https://*/`, `http://*/`, plus `management`.
+- `src/background.js`: persistent background page, spawns a **nested classic
+  `Worker('worker.js')`**.
+- `src/worker.js` -> `src/scheduler.js`: infinite `while (this.isRunning)` loop,
+  sleeping via `setTimeout` up to 5 minutes at a time (new-day check, next-search check).
+  This assumes the background context never dies — true in MV2 persistent background,
+  false in MV3 service workers (evicted after ~30s idle; in-memory loops/timers die
+  with them).
+- `src/search.js`: uses `new DOMParser()` to scrape SearXNG result HTML. Service
+  workers have **no DOM at all** (no `document`, no `DOMParser`).
+- `src/storage.js`, `src/popup/popup.js`: chrome.storage-based already, no MV3 blockers.
+- Note: `upstream/manifest-v3` is an **abandoned, stale branch** from before the
+  SearXNG-based daily-scheduler rewrite (built on old `robots.js`/`justext.js`
+  crawler code that no longer exists on `main`). Not reusable/rebasable. Also,
+  it made the *same* mistake we must avoid: it used `setInterval` directly inside
+  the service worker, which doesn't survive SW eviction either. Keep only as a
+  cautionary reference, not as code to port forward.
+
+## Blockers & fixes
+
+| Issue | Why it breaks in MV3 | Fix |
+|---|---|---|
+| `"persistent": true` background | Disallowed in MV3 | Non-persistent service worker |
+| Infinite loop + `setTimeout` scheduling | SW evicted after ~30s idle, timers don't survive | `chrome.alarms` (survives SW eviction) + stateless "on alarm: load state from storage -> decide one action -> do it -> persist -> done" tick function |
+| Nested `Worker('worker.js')` from background | Fragile once background *is* the SW; Chrome recommends doing work directly in the SW | Fold worker logic into the service worker directly (also simplifies code, removes a file) |
+| `new DOMParser()` in `search.js` | No DOM in service workers | Either `chrome.offscreen` (Chrome 109+, needs Firefox feature-detect branch since Firefox has no `chrome.offscreen`) OR switch to regex/string-based SearXNG result extraction (simpler, no per-browser branch, slightly more fragile to markup changes) — **recommended: regex, for DRYness** |
+| `browser_action` | MV3 key is `action` | Rename |
+| `https://*/`, `http://*/` under `permissions` | MV3 wants these under `host_permissions`; broad host permissions get extra CWS review scrutiny | Move to `host_permissions`; consider scoping to actual domains used (mwmbl.org, searx.space, backend endpoint) instead of all-URLs |
+| `chrome.management` + `onEnabled` | Sensitive permission; code already has a `// TODO: this isn't being fired` next to it (looks dead) | Drop if nothing truly depends on it; `onInstalled`/`onStartup` + alarms cover the real need |
+
+## Recommended target architecture (DRY, single codebase for both browsers)
+
+1. One `src/` tree, two generated manifests: `manifest.base.json` + `manifest.chrome.json`
+   / `manifest.firefox.json` overlays merged at build time via the existing vite build
+   scripts (`scripts/utils.js`).
+2. Kill the custom while-loop scheduler; replace with `chrome.alarms`. Centralize
+   "what should happen now" in one pure, testable function:
+   `decideNextAction(state) -> action`, driven by `chrome.alarms.onAlarm`.
+   This is the single biggest real engineering task, and incidentally fixes
+   existing issue-tracker complaints (can't pause/stop, overly-frequent polling)
+   since alarm+storage-driven state is inherently pause/resume-safe.
+3. Fold `worker.js` into the service worker (net removal of a file/layer).
+4. Pick ONE HTML-parsing strategy for SearXNG results, same on both browsers
+   (lean toward regex extraction over `chrome.offscreen` for simplicity/DRYness,
+   unless result-quality regression risk from dropping CSS-selector/DOMParser
+   parsing is a concern).
+5. Centralize service-worker <-> popup messaging in one small module instead of
+   ad hoc `chrome.runtime.sendMessage` calls scattered across
+   `scheduler.js`/`worker.js`/`popup.js`.
+
+## Effort estimate
+
+| Phase | Work | Size |
+|---|---|---|
+| 1 | Manifest split (base/chrome/firefox) + build wiring | S (~0.5 day) |
+| 2 | Rewrite scheduler around `chrome.alarms` + idempotent state machine (replaces `scheduler.js`, `worker.js`, large parts of `data-manager.js`) | **L (~3-5 days)** — the real cost |
+| 3 | Replace `DOMParser` usage (regex or `chrome.offscreen`) | M (~1 day) |
+| 4 | Manifest cleanup: `action`, `host_permissions`, drop/justify `management` | S (~0.5 day) |
+| 5 | Unit tests for new scheduler (pure functions, fake storage/timers) + manual smoke test in `chrome://extensions` (verify SW idles out and alarms still fire; popup still reflects history) | M (~1-2 days) |
+| 6 | Chrome Web Store listing/review prep (privacy disclosures, permission justifications — background scraping + broad host perms get real scrutiny) | S-M engineering, but can add days/weeks of review-queue time |
+
+**Total engineering: ~1-1.5 weeks for one developer**, plus CWS review-queue time
+outside our control.
+
+## Verdict
+
+- Not really optional for Chrome reach (MV2 doesn't run in stable Chrome anymore).
+- This rewrite isn't "extra work only for Chrome" — it fixes real bugs already
+  flagged in the issue tracker (pause/resume, 5-min polling) and future-proofs
+  against Firefox eventually tightening MV2 support too.
+- Risk: the crawl/search cycle is flaky *today* on Firefox MV2. Worth doing
+  "port + fix" together rather than porting flakiness forward as-is.
