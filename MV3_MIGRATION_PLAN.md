@@ -2,6 +2,21 @@
 
 Date: 2026-12-17
 
+## Status
+
+- [x] **Phase 1 — Manifest split + build wiring** (done 2026-12-17): manifest
+      source now lives in `manifest/base.json` + `manifest/firefox.json` /
+      `manifest/chromium.json` overlays, merged at build time by
+      `scripts/generate-manifest.js`. `npm run build` produces both
+      `dist/firefox` (MV2, behavior-preserving) and `dist/chromium` (MV3 manifest
+      shape: `service_worker`, `action`, `host_permissions`). Chromium build is
+      manifest-only so far — background logic still needs Phase 2.
+- [ ] Phase 2 — alarms-based scheduler rewrite
+- [ ] Phase 3 — replace `DOMParser` usage
+- [ ] Phase 4 — manifest/permission cleanup (`management`, host scoping)
+- [ ] Phase 5 — scheduler tests + manual smoke test
+- [ ] Phase 6 — Chrome Web Store review prep
+
 ## Context
 
 Chrome stable **no longer runs MV2 extensions at all** (phase-out completed mid-2025).
@@ -43,9 +58,9 @@ Firefox still supports MV2 indefinitely (no end date announced), and also suppor
 
 ## Recommended target architecture (DRY, single codebase for both browsers)
 
-1. One `src/` tree, two generated manifests: `manifest.base.json` + `manifest.chrome.json`
-   / `manifest.firefox.json` overlays merged at build time via the existing vite build
-   scripts (`scripts/utils.js`).
+1. One `src/` tree, two generated manifests: `manifest/base.json` + `manifest/chromium.json`
+   / `manifest/firefox.json` overlays merged at build time via the existing vite build
+   scripts (`scripts/utils.js`). **Done in Phase 1.**
 2. Kill the custom while-loop scheduler; replace with `chrome.alarms`. Centralize
    "what should happen now" in one pure, testable function:
    `decideNextAction(state) -> action`, driven by `chrome.alarms.onAlarm`.
@@ -65,7 +80,7 @@ Firefox still supports MV2 indefinitely (no end date announced), and also suppor
 
 | Phase | Work | Size |
 |---|---|---|
-| 1 | Manifest split (base/chrome/firefox) + build wiring | S (~0.5 day) |
+| 1 | Manifest split (base/chromium/firefox) + build wiring | S (~0.5 day) — **done** |
 | 2 | Rewrite scheduler around `chrome.alarms` + idempotent state machine (replaces `scheduler.js`, `worker.js`, large parts of `data-manager.js`) | **L (~3-5 days)** — the real cost |
 | 3 | Replace `DOMParser` usage (regex or `chrome.offscreen`) | M (~1 day) |
 | 4 | Manifest cleanup: `action`, `host_permissions`, drop/justify `management` | S (~0.5 day) |

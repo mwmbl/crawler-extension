@@ -1,0 +1,13 @@
+{
+  "manifest_version": 2,
+  "background": {
+    "scripts": ["./assets/background.js", "./assets/worker.js"],
+    "persistent": true
+  },
+  "browser_action": {
+    "default_icon": "./mwmbl32.png",
+    "default_title": "__MSG_manifest_actionTitle__",
+    "default_popup": "./popup/index.html"
+  },
+  "permissions": ["https://*/", "http://*/"]
+}

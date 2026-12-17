@@ -3,15 +3,16 @@
   "version": "0.0.0",
   "scripts": {
     "dev": "vite build --watch",
-    "build": "vite build && vite build --config vite.config.worker.js",
+    "build": "npm run build:firefox && npm run build:chromium",
+    "build:firefox": "TARGET=firefox vite build && TARGET=firefox vite build --config vite.config.worker.js",
+    "build:chromium": "TARGET=chromium vite build && TARGET=chromium vite build --config vite.config.worker.js",
     "preview": "vite preview",
     "test": "vitest",
     "coverage": "vitest --coverage"
   },
   "devDependencies": {
     "vite": "^2.7.2",
-    "vitest": "^0.0.139",
-    "jsdom": "^19.0.0"
+    "vitest": "^0.0.139"
   },
   "dependencies": {
   }

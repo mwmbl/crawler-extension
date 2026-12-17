@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "background": {
+    "service_worker": "./assets/background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_icon": "./mwmbl32.png",
+    "default_title": "__MSG_manifest_actionTitle__",
+    "default_popup": "./popup/index.html"
+  },
+  "host_permissions": ["https://*/", "http://*/"]
+}

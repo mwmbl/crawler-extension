@@ -1,6 +1,6 @@
 import { dirname, relative } from 'path'
 import { defineConfig,  } from 'vite'
-import { r, port, isDev } from './scripts/utils';
+import { r, port, isDev, target } from './scripts/utils';
 
 export default defineConfig(({ command }) => ({
   root: r('src'),
@@ -21,7 +21,7 @@ export default defineConfig(({ command }) => ({
     },
   },
   build: {
-    outDir: r('dist'),
+    outDir: r('dist', target),
     emptyOutDir: false,
     minify: false,
     sourcemap: isDev ? 'inline' : false,

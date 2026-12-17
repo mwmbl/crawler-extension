@@ -1,6 +1,7 @@
 import { dirname, relative } from 'path'
 import { defineConfig,  } from 'vite'
-import { r, port, isDev } from './scripts/utils';
+import { r, port, isDev, target } from './scripts/utils';
+import { generateManifest } from './scripts/generate-manifest';
 
 export default defineConfig(({ command }) => ({
   root: r('src'),
@@ -20,8 +21,20 @@ export default defineConfig(({ command }) => ({
       host: 'localhost',
     },
   },
+  plugins: [
+    // Generates dist/<target>/manifest.json by merging manifest/base.json with
+    // manifest/<target>.json (TARGET env var, default 'firefox'). Runs after the
+    // public dir has been copied so it's not overwritten.
+    {
+      name: 'generate-manifest',
+      apply: 'build',
+      closeBundle() {
+        generateManifest(target, r('dist', target));
+      },
+    },
+  ],
   build: {
-    outDir: r('dist'),
+    outDir: r('dist', target),
     emptyOutDir: true,
     minify: false,
     sourcemap: isDev ? 'inline' : false,

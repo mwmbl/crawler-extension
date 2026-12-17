@@ -1,0 +1,20 @@
+{
+  "name": "__MSG_manifest_name__",
+  "short_name": "__MSG_manifest_shortName__",
+  "default_locale": "en",
+  "description": "__MSG_manifest_description__",
+  "version": "0.8",
+  "icons": {
+    "16": "./mwmbl16.png",
+    "32": "./mwmbl32.png",
+    "48": "./mwmbl48.png",
+    "128": "./mwmbl128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://*.mwmbl.org/?q=*", "http://localhost/?q=*"],
+      "js": ["./assets/content.js"]
+    }
+  ],
+  "permissions": ["storage", "management"]
+}
