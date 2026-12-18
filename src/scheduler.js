@@ -121,6 +121,12 @@ function scheduleAlarm(when) {
     chrome.alarms.create(TICK_ALARM, { when });
 }
 
+// If the background context is unloaded mid-action, this alarm resumes from the
+// persisted state. A tick replaces it once it knows when the next action is due.
+function armWatchdog() {
+    scheduleAlarm(Date.now() + CONFIG.ERROR_RETRY_MINUTES * MINUTE_MS);
+}
+
 function clearAlarm() {
     return new Promise(resolve => chrome.alarms.clear(TICK_ALARM, () => resolve()));
 }
@@ -136,6 +142,9 @@ let rerunRequested = false;
 export function runTick(reason) {
     if (activeTick) {
         rerunRequested = true;
+        // Long actions can outlast the watchdog alarm set at tick start; when it
+        // fires mid-tick, re-arm it so a tick evicted later still gets resumed.
+        armWatchdog();
         return activeTick;
     }
 
@@ -155,9 +164,7 @@ export function runTick(reason) {
 async function tick(reason) {
     console.log(`Scheduler tick (${reason})`);
 
-    // Watchdog: if the background context is unloaded mid-action, this alarm
-    // resumes from the persisted state. Replaced below once we know what's next.
-    scheduleAlarm(Date.now() + CONFIG.ERROR_RETRY_MINUTES * MINUTE_MS);
+    armWatchdog();
 
     for (let i = 0; i < MAX_ACTIONS_PER_TICK; i++) {
         const action = decideNextAction(await loadSchedulerState(), Date.now());
@@ -238,7 +245,7 @@ async function sendUnsentData() {
  */
 async function generateDailyQueryDataset() {
     const queryProgressCallback = (progressData) => {
-        reportProgress('query-generation-progress', {
+        return reportProgress('query-generation-progress', {
             query: progressData.query,
             current: progressData.current,
             total: progressData.total,

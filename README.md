@@ -41,7 +41,7 @@ Installation
 
 Currently only Firefox is supported for end users. Install from [Mozilla add-ons](https://addons.mozilla.org/en-GB/firefox/addon/mwmbl-web-crawler/).
 
-A Chromium/Manifest V3 build (for Chrome, Edge, Brave, and other Chromium-based browsers) is in progress (see [MV3_MIGRATION_PLAN.md](./MV3_MIGRATION_PLAN.md)); the manifest and build output exist (`npm run build:chromium`), but the background logic hasn't yet been migrated off the MV2-only scheduling model, so it isn't yet ready for day-to-day use.
+A Chromium/Manifest V3 build (for Chrome, Edge, Brave, and other Chromium-based browsers) is in progress (see [MV3_MIGRATION_PLAN.md](./MV3_MIGRATION_PLAN.md)); it builds (`npm run build:chromium`) and the background logic now runs in an MV3 service worker, but it hasn't been smoke-tested in Chrome yet, so it isn't yet ready for day-to-day use.
 
 
 

@@ -35,7 +35,8 @@ export default defineConfig(({ command }) => ({
   ],
   build: {
     outDir: r('dist', target),
-    emptyOutDir: true,
+    // In watch mode (`npm run dev`) the script builds write to the same dir concurrently.
+    emptyOutDir: !process.argv.includes('--watch'),
     minify: false,
     sourcemap: isDev ? 'inline' : false,
     // https://developer.chrome.com/docs/webstore/program_policies/#:~:text=Code%20Readability%20Requirements

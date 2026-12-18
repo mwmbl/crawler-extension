@@ -211,7 +211,7 @@ class QueryGenerator {
 
             // Call progress callback if provided
             if (this.progressCallback) {
-                this.progressCallback({
+                await this.progressCallback({
                     query: query,
                     suggestions: suggestions,
                     current: this.doneQueries.size,
@@ -230,7 +230,7 @@ class QueryGenerator {
 
             // Call progress callback for errors too
             if (this.progressCallback) {
-                this.progressCallback({
+                await this.progressCallback({
                     query: query,
                     suggestions: [],
                     current: this.doneQueries.size,
