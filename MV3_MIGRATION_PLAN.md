@@ -22,9 +22,12 @@ Date: 2026-12-17
       non-persistent event page. `background.js` and `content.js` are now each
       built as self-contained bundles (`vite.config.script.js`) since classic
       scripts can't import shared chunks (`content.js` was already broken this way).
-- [x] **Phase 3 — replace `DOMParser` usage** (done 2026-12-18): went with the
-      string-based option. `src/searxng-parser.js` scans for elements with class
-      `result` (nesting-aware), using the same targets as the old CSS selectors
+- [x] **Phase 3 — replace `DOMParser` usage** (done 2026-12-18): first went with
+      a hand-rolled string parser, then replaced it with
+      [linkedom](https://github.com/WebReflection/linkedom), a DOM-free,
+      spec-compliant parser that works in service workers on both browsers, for
+      more accurate results in the index. `src/searxng-parser.js` uses the same
+      targets as the old CSS selectors
       (`h3`/`.result-title` for title+link, `.content`/`.result-content`, else
       first `<p>`, for the extract). Verified output parity with the old
       DOMParser code (under jsdom) for both the `simple` and legacy `oscar`
@@ -32,7 +35,9 @@ Date: 2026-12-17
       the SearXNG instance URL (DOMParser resolved them against the extension's
       own URL), `.content` is preferred over earlier `<p>`s (e.g. video
       "show media" links), whitespace is collapsed, and only `img.thumbnail` is
-      used as a thumbnail (previously favicons were picked up).
+      used as a thumbnail (previously favicons were picked up). linkedom adds
+      ~320 KB to the packaged extension; `vite.config.script.js` disables Vite's
+      vendor chunk so the classic-script bundles stay self-contained.
 - [x] **Phase 4 — manifest/permission cleanup** (done 2026-12-18): dropped
       `management` (its only use, the dead `onEnabled` listener, went away in
       Phase 2; the scheduler now self-starts via `ensureScheduled()` instead),

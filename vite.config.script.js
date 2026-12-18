@@ -38,6 +38,8 @@ export default defineConfig(() => ({
       },
       output: {
         entryFileNames: 'assets/[name].js',
+        // Vite 2 splits node_modules into a shared vendor chunk by default
+        manualChunks: undefined,
       }
     },
   },

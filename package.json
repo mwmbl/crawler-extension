@@ -15,5 +15,6 @@
     "vitest": "^0.0.139"
   },
   "dependencies": {
+    "linkedom": "^0.18.15"
   }
 }

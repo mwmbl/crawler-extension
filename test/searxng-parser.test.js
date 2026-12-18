@@ -1,5 +1,5 @@
 import { expect, test, describe } from 'vitest'
-import { parseSearchResults, decodeEntities } from '../src/searxng-parser'
+import { parseSearchResults } from '../src/searxng-parser'
 
 const BASE = 'https://searx.example/search?q=test';
 
@@ -71,11 +71,5 @@ describe('parseSearchResults', () => {
   test('returns no results for pages without results', () => {
     expect(parseSearchResults(page('<div class="dialog-error">Too many requests</div>'), BASE)).toEqual([]);
     expect(parseSearchResults('', BASE)).toEqual([]);
-  });
-});
-
-describe('decodeEntities', () => {
-  test('decodes named, decimal and hex entities and leaves unknown ones alone', () => {
-    expect(decodeEntities('&lt;a&gt; &#39;x&#x27; &unknown; &#xZZ;')).toBe("<a> 'x' &unknown; &#xZZ;");
   });
 });
