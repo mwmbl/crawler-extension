@@ -4,6 +4,7 @@
  */
 
 import { CONFIG } from "./config.js";
+import { parseSearchResults } from "./searxng-parser.js";
 
 // Cache for instances to avoid fetching on every request
 let instancesCache = null;
@@ -85,67 +86,6 @@ async function getRandomInstance() {
 }
 
 /**
- * Parse HTML search results from SearXNG
- * @param {string} html - HTML content from SearXNG
- * @returns {Array} Array of search results
- */
-function parseSearchResults(html) {
-    const results = [];
-    
-    try {
-        const parser = new DOMParser();
-        const doc = parser.parseFromString(html, "text/html");
-        
-        // SearXNG uses .result class for search results
-        const resultElements = doc.querySelectorAll('.result');
-        
-        for (const result of resultElements) {
-            try {
-                // Extract title
-                const titleElement = result.querySelector('h3 a, .result-title a, h3');
-                const title = titleElement ? titleElement.textContent.trim() : '';
-                
-                if (!title) continue;
-                
-                // Extract URL
-                const urlElement = result.querySelector('h3 a, .result-title a');
-                const url = urlElement ? urlElement.href : '';
-                
-                if (!url || url.includes('javascript:')) continue;
-                
-                // Extract content/snippet
-                const contentElement = result.querySelector('.result-content, .content, p');
-                const content = contentElement ? contentElement.textContent.trim() : '';
-                
-                // Look for thumbnail
-                let thumbnail = null;
-                const imgElement = result.querySelector('img[src]');
-                if (imgElement?.src && !imgElement.src.includes('data:image/gif')) {
-                    thumbnail = imgElement.src;
-                }
-                
-                results.push({
-                    title: title,
-                    url: url,
-                    extract: content,
-                    thumbnail: thumbnail,
-                    timestamp: Date.now()
-                });
-                
-            } catch (error) {
-                console.warn('Error parsing individual search result:', error);
-                continue;
-            }
-        }
-        
-    } catch (error) {
-        console.error('Error parsing search results HTML:', error);
-    }
-    
-    return results;
-}
-
-/**
  * Fetch search results using SearXNG
  * @param {string} query - The search query
  * @param {number} start - Starting result index (ignored, only first page)
@@ -188,7 +128,7 @@ export async function fetchSearchResults(query, start = 0) {
         }
         
         const html = await response.text();
-        const results = parseSearchResults(html);
+        const results = parseSearchResults(html, response.url || searchUrl.toString());
         
         console.log(`Successfully parsed ${results.length} SearXNG search results for "${query}"`);
         

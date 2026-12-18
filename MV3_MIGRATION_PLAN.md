@@ -22,7 +22,17 @@ Date: 2026-12-17
       non-persistent event page. `background.js` and `content.js` are now each
       built as self-contained bundles (`vite.config.script.js`) since classic
       scripts can't import shared chunks (`content.js` was already broken this way).
-- [ ] Phase 3 — replace `DOMParser` usage
+- [x] **Phase 3 — replace `DOMParser` usage** (done 2026-12-18): went with the
+      string-based option. `src/searxng-parser.js` scans for elements with class
+      `result` (nesting-aware), using the same targets as the old CSS selectors
+      (`h3`/`.result-title` for title+link, `.content`/`.result-content`, else
+      first `<p>`, for the extract). Verified output parity with the old
+      DOMParser code (under jsdom) for both the `simple` and legacy `oscar`
+      theme markup. Small deliberate differences: relative links resolve against
+      the SearXNG instance URL (DOMParser resolved them against the extension's
+      own URL), `.content` is preferred over earlier `<p>`s (e.g. video
+      "show media" links), whitespace is collapsed, and only `img.thumbnail` is
+      used as a thumbnail (previously favicons were picked up).
 - [ ] Phase 4 — manifest/permission cleanup (`management`, host scoping)
 - [ ] Phase 5 — scheduler tests + manual smoke test
 - [ ] Phase 6 — Chrome Web Store review prep
