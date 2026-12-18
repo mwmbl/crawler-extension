@@ -22,7 +22,7 @@ describe('buildManifest', () => {
       persistent: false,
     });
     expect(manifest.browser_action).toBeDefined();
-    expect(manifest.permissions).toEqual(expect.arrayContaining(['storage', 'alarms', 'https://*/', 'http://*/']));
+    expect(manifest.permissions).toEqual(['storage', 'alarms', 'https://*/']);
   });
 
   test('chromium manifest uses manifest_version 3 with a single service worker and host_permissions', () => {
@@ -30,8 +30,8 @@ describe('buildManifest', () => {
     expect(manifest.manifest_version).toBe(3);
     expect(manifest.background).toEqual({ service_worker: './assets/background.js', type: 'module' });
     expect(manifest.action).toBeDefined();
-    expect(manifest.host_permissions).toEqual(['https://*/', 'http://*/']);
-    expect(manifest.permissions).not.toContain('https://*/');
+    expect(manifest.host_permissions).toEqual(['https://*/']);
+    expect(manifest.permissions).toEqual(['storage', 'alarms']);
   });
 
   test('throws for an unknown target', () => {

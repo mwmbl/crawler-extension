@@ -33,7 +33,19 @@ Date: 2026-12-17
       own URL), `.content` is preferred over earlier `<p>`s (e.g. video
       "show media" links), whitespace is collapsed, and only `img.thumbnail` is
       used as a thumbnail (previously favicons were picked up).
-- [ ] Phase 4 — manifest/permission cleanup (`management`, host scoping)
+- [x] **Phase 4 — manifest/permission cleanup** (done 2026-12-18): dropped
+      `management` (its only use, the dead `onEnabled` listener, went away in
+      Phase 2; the scheduler now self-starts via `ensureScheduled()` instead),
+      added `alarms`, and dropped `http://*/` — every host we fetch is HTTPS, and
+      the SearXNG instance list is now filtered to `https://` URLs (this also fixed
+      an operator-precedence bug that let non-200 instances through). `https://*/`
+      stays: SearXNG instances are chosen at random from searx.space, so they
+      can't be enumerated. Scoping further would mean switching to a fixed
+      instance allowlist (product decision; would also help CWS review).
+      **Known gap for Phase 5:** `content.js` calls `fetchSearchResults()`
+      directly; in Chrome MV3, content-script fetches are subject to the page's
+      CORS, so the "enhanced results" feature on mwmbl.org likely needs to
+      proxy that fetch through the service worker via `src/messaging.js`.
 - [ ] Phase 5 — scheduler tests + manual smoke test
 - [ ] Phase 6 — Chrome Web Store review prep
 

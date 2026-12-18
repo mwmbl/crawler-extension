@@ -9,5 +9,5 @@
     "default_title": "__MSG_manifest_actionTitle__",
     "default_popup": "./popup/index.html"
   },
-  "host_permissions": ["https://*/", "http://*/"]
+  "host_permissions": ["https://*/"]
 }

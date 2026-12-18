@@ -40,14 +40,16 @@ async function fetchSearXNGInstances() {
         const data = await response.json();
         const instances = Object.keys(data.instances || {});
         
-        // Filter and get top 20 instances (they should be ordered by reliability)
+        // Filter and get top 20 instances (they should be ordered by reliability).
+        // HTTPS only: the extension's host permissions don't cover plain HTTP.
         const workingInstances = instances
             .filter(url => {
                 const instance = data.instances[url];
-                return instance && 
+                return url.startsWith('https://') &&
+                       instance && 
                        instance.http && 
                        instance.http.status_code === 200 &&
-                       !instance.network_type || instance.network_type === 'normal';
+                       (!instance.network_type || instance.network_type === 'normal');
             })
             .slice(0, 20);
         
