@@ -2,8 +2,7 @@
  * DOM-free parser for SearXNG HTML result pages.
  *
  * Service workers have no DOM (no DOMParser/document), so results are
- * extracted with string scanning instead. It targets the same elements the old
- * DOMParser/CSS-selector version did: every element with class "result", its
+ * extracted with string scanning instead. It targets every element with class "result", its
  * first <h3> (or .result-title) for the title and link, and its .content /
  * .result-content (falling back to the first <p>) for the extract.
  */
@@ -41,6 +40,16 @@ function textContent(html) {
 }
 
 function getAttribute(attributes, name) {
+    // Finds `name=value` in a tag's attribute string (case-insensitive):
+    //   (?:^|\s)        attribute name starts the string or follows whitespace,
+    //                   so `href` doesn't match inside `data-href`
+    //   ${name}\s*=\s*  the attribute name and `=`, optionally padded with spaces
+    //   then one of three value forms, each captured in its own group:
+    //   "([^"]*)"       group 1: double-quoted value, e.g. href="a b"
+    //   '([^']*)'       group 2: single-quoted value, e.g. href='a b'
+    //   ([^\s"'>]+)     group 3: unquoted value, up to whitespace, a quote, or `>`
+    // Exactly one group matches, so the first non-undefined one is the value.
+    // Note: `name` is interpolated unescaped, so it must not contain regex metacharacters.
     const match = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, 'i').exec(attributes || '');
     if (!match) return null;
     return decodeEntities(match[1] ?? match[2] ?? match[3]);

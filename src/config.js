@@ -17,7 +17,7 @@ export const CONFIG = {
     
     // Scheduler retry configuration
     ERROR_RETRY_MINUTES: 1, // Delay before the scheduler retries after an error
-    UNSENT_RETRY_MINUTES: 60, // Minimum gap between attempts to resend unsent data
+    UNSENT_RETRY_MINUTES: 30, // Minimum gap between attempts to resend unsent data
     
     // Retry configuration
     MAX_RETRIES: 3,
