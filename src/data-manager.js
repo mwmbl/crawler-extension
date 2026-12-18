@@ -7,18 +7,25 @@ import { retrieve, store, getUserId } from "./storage.js";
 import { CONFIG } from "./config.js";
 
 /**
- * Get the current date string in YYYY-MM-DD format
+ * Get the (UTC) date string in YYYY-MM-DD format for the given timestamp
  */
-function getCurrentDateString() {
-    const now = new Date();
-    return now.toISOString().split('T')[0];
+export function getDateString(now = Date.now()) {
+    return new Date(now).toISOString().split('T')[0];
+}
+
+/**
+ * Get the timestamp at which the (UTC) day after the given timestamp starts
+ */
+export function getNextDayStart(now = Date.now()) {
+    const date = new Date(now);
+    return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + 1);
 }
 
 /**
  * Check if we're in a new day and need to reset
  */
 export async function isNewDay() {
-    const currentDate = getCurrentDateString();
+    const currentDate = getDateString();
     const storedDate = await retrieve('current_date');
     return currentDate !== storedDate;
 }
@@ -27,7 +34,7 @@ export async function isNewDay() {
  * Initialize a new day's data structure
  */
 export async function initializeNewDay() {
-    const currentDate = getCurrentDateString();
+    const currentDate = getDateString();
     
     await store('current_date', currentDate);
     await store('daily_query_dataset', []);
@@ -35,6 +42,7 @@ export async function initializeNewDay() {
     await store('search_count', 0);
     await store('daily_complete', false);
     await store('last_search_time', null);
+    await store('query_generation_state', null);
     
     console.log(`Initialized new day: ${currentDate}`);
 }
@@ -177,7 +185,7 @@ export async function packageDataForBackend() {
     const userId = await getUserId();
     
     // Get version dynamically from manifest
-    const extensionVersion = browser.runtime.getManifest().version;
+    const extensionVersion = chrome.runtime.getManifest().version;
     
     const packagedData = {
         user_id: userId,
@@ -212,7 +220,22 @@ export async function getUnsentData() {
  */
 export async function clearUnsentData() {
     await store('unsent_data', null);
+    await store('unsent_last_attempt', null);
     console.log('Cleared unsent data after successful transmission');
+}
+
+/**
+ * Record that we just tried (and failed) to send the unsent data, so retries are spaced out
+ */
+export async function markUnsentAttempt(now = Date.now()) {
+    await store('unsent_last_attempt', now);
+}
+
+/**
+ * Get the time of the last failed attempt to send unsent data
+ */
+export async function getLastUnsentAttempt() {
+    return await retrieve('unsent_last_attempt');
 }
 
 /**

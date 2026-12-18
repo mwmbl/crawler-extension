@@ -14,15 +14,15 @@ describe('deepMerge', () => {
 });
 
 describe('buildManifest', () => {
-  test('firefox manifest keeps manifest_version 2 with a persistent background page', () => {
+  test('firefox manifest keeps manifest_version 2 with a non-persistent event page', () => {
     const manifest = buildManifest('firefox');
     expect(manifest.manifest_version).toBe(2);
     expect(manifest.background).toEqual({
-      scripts: ['./assets/background.js', './assets/worker.js'],
-      persistent: true,
+      scripts: ['./assets/background.js'],
+      persistent: false,
     });
     expect(manifest.browser_action).toBeDefined();
-    expect(manifest.permissions).toEqual(expect.arrayContaining(['storage', 'management', 'https://*/', 'http://*/']));
+    expect(manifest.permissions).toEqual(expect.arrayContaining(['storage', 'alarms', 'https://*/', 'http://*/']));
   });
 
   test('chromium manifest uses manifest_version 3 with a single service worker and host_permissions', () => {

@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "background": {
-    "scripts": ["./assets/background.js", "./assets/worker.js"],
-    "persistent": true
+    "scripts": ["./assets/background.js"],
+    "persistent": false
   },
   "browser_action": {
     "default_icon": "./mwmbl32.png",

@@ -1,0 +1,44 @@
+import { defineConfig } from 'vite'
+import { r, isDev, target } from './scripts/utils';
+
+// Builds a single extension script (ENTRY env var: 'background' or 'content')
+// as one self-contained file. Content scripts and Firefox's MV2 background
+// scripts are classic scripts and can't `import` shared chunks, so each entry
+// gets its own build with all dependencies inlined.
+const entry = process.env.ENTRY;
+const VALID_ENTRIES = ['background', 'content'];
+if (!VALID_ENTRIES.includes(entry)) {
+  throw new Error(`Unknown script ENTRY "${entry}". Expected one of: ${VALID_ENTRIES.join(', ')}`);
+}
+
+export default defineConfig(() => ({
+  root: r('src'),
+  publicDir: false,
+  define: {
+    __DEV__: isDev,
+  },
+  resolve: {
+    alias: {
+      '~/': `${r('src')}/`,
+    },
+  },
+  base: '/',
+  build: {
+    outDir: r('dist', target),
+    emptyOutDir: false,
+    minify: false,
+    sourcemap: isDev ? 'inline' : false,
+    // https://developer.chrome.com/docs/webstore/program_policies/#:~:text=Code%20Readability%20Requirements
+    terserOptions: {
+      mangle: false,
+    },
+    rollupOptions: {
+      input: {
+        [entry]: r(`src/${entry}.js`),
+      },
+      output: {
+        entryFileNames: 'assets/[name].js',
+      }
+    },
+  },
+}));

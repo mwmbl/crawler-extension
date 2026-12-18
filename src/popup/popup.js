@@ -1,4 +1,5 @@
 import {retrieve, store} from "~/storage";
+import {MESSAGE_TYPES} from "~/messaging";
 
 const logListElement = document.querySelector('.log-list');
 
@@ -79,11 +80,10 @@ const createLogItem = (item) => {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // Handle various message types
-  if (message.type === 'finish-crawl-url' || 
-      message.type === 'finish-query-generation' || 
-      message.type === 'finish-search') {
+  if (message.type === MESSAGE_TYPES.QUERY_GENERATED ||
+      message.type === MESSAGE_TYPES.SEARCH_FINISHED) {
     createLogItem(message.item);
-  } else if (message.type === 'crawler-progress') {
+  } else if (message.type === MESSAGE_TYPES.CRAWLER_PROGRESS) {
     // Handle general crawler progress updates
     console.log('Crawler progress:', message.progressType, message.data);
   }

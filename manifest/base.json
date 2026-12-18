@@ -16,5 +16,5 @@
       "js": ["./assets/content.js"]
     }
   ],
-  "permissions": ["storage", "management"]
+  "permissions": ["storage", "alarms", "management"]
 }

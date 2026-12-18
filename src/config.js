@@ -15,6 +15,10 @@ export const CONFIG = {
     DEFAULT_SEED_TERMS: ['wikipedia', 'github', 'stackoverflow', 'reddit', 'youtube'],
     DEFAULT_NUM_QUERIES: 50,
     
+    // Scheduler retry configuration
+    ERROR_RETRY_MINUTES: 1, // Delay before the scheduler retries after an error
+    UNSENT_RETRY_MINUTES: 60, // Minimum gap between attempts to resend unsent data
+    
     // Retry configuration
     MAX_RETRIES: 3,
     RETRY_DELAY_BASE: 2000, // Base delay in milliseconds for exponential backoff

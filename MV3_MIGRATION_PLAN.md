@@ -11,7 +11,17 @@ Date: 2026-12-17
       `dist/firefox` (MV2, behavior-preserving) and `dist/chromium` (MV3 manifest
       shape: `service_worker`, `action`, `host_permissions`). Chromium build is
       manifest-only so far — background logic still needs Phase 2.
-- [ ] Phase 2 — alarms-based scheduler rewrite
+- [x] **Phase 2 — alarms-based scheduler rewrite** (done 2026-12-18): the
+      `while` loop scheduler and nested `worker.js` are gone. `src/scheduler.js`
+      now has a pure `decideNextAction(state, now)` plus an alarm-driven
+      `runTick()` (one `chrome.alarms` alarm, `crawler-tick`, re-armed after
+      every tick; a watchdog alarm is armed at tick start so an evicted tick
+      resumes). Query generation persists progress after every query
+      (`query_generation_state`) so it resumes after eviction. Popup messaging
+      and event history are centralized in `src/messaging.js`. Firefox now uses a
+      non-persistent event page. `background.js` and `content.js` are now each
+      built as self-contained bundles (`vite.config.script.js`) since classic
+      scripts can't import shared chunks (`content.js` was already broken this way).
 - [ ] Phase 3 — replace `DOMParser` usage
 - [ ] Phase 4 — manifest/permission cleanup (`management`, host scoping)
 - [ ] Phase 5 — scheduler tests + manual smoke test
