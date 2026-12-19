@@ -1,188 +1,120 @@
 /**
- * Search Module - SearXNG implementation
- * Handles fetching and parsing search results from random SearXNG instances
+ * Searching via public SearXNG instances.
  */
 
 import { CONFIG } from "./config.js";
 import { parseSearchResults } from "./searxng-parser.js";
-
-// Cache for instances to avoid fetching on every request
-let instancesCache = null;
-let cacheTimestamp = 0;
-const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
+import { FALLBACK_INSTANCES, pickEngine, pickInstance, recordInstanceOutcome, selectInstances } from "./instances.js";
+import { KEYS, retrieve, store } from "./storage.js";
 
 /**
- * Fetch SearXNG instances from searx.space
- * @returns {Promise<Array>} Array of instance URLs
+ * The usable instances, refreshed from searx.space at most once a day.
  */
-async function fetchSearXNGInstances() {
-    const now = Date.now();
-    
-    // Return cached instances if still valid
-    if (instancesCache && (now - cacheTimestamp) < CACHE_DURATION) {
-        return instancesCache;
+export async function getInstances(now = Date.now()) {
+    const cached = await retrieve(KEYS.INSTANCES);
+    if (cached && now - cached.fetchedAt < CONFIG.INSTANCE_LIST_MAX_AGE_MS) {
+        return cached.instances;
     }
-    
+
     try {
-        const response = await fetch('https://searx.space/data/instances.json', {
-            method: 'GET',
-            headers: {
-                'Accept': 'application/json',
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-            },
-            signal: AbortSignal.timeout(10000)
+        const response = await fetch(CONFIG.SEARXNG_INSTANCES_URL, {
+            headers: { 'Accept': 'application/json' },
+            credentials: 'omit',
+            signal: AbortSignal.timeout(CONFIG.SEARCH_TIMEOUT_MS),
         });
-        
         if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
+            throw new Error(`HTTP ${response.status}`);
         }
-        
-        const data = await response.json();
-        const instances = Object.keys(data.instances || {});
-        
-        // Filter and get top 20 instances (they should be ordered by reliability).
-        // HTTPS only: the extension's host permissions don't cover plain HTTP.
-        const workingInstances = instances
-            .filter(url => {
-                const instance = data.instances[url];
-                return url.startsWith('https://') &&
-                       instance && 
-                       instance.http && 
-                       instance.http.status_code === 200 &&
-                       (!instance.network_type || instance.network_type === 'normal');
-            })
-            .slice(0, 20);
-        
-        instancesCache = workingInstances;
-        cacheTimestamp = now;
-        
-        console.log(`Loaded ${workingInstances.length} SearXNG instances`);
-        return workingInstances;
-        
+        const instances = selectInstances(await response.json());
+        if (instances.length === 0) {
+            throw new Error('searx.space listed no usable instances');
+        }
+        await store(KEYS.INSTANCES, { fetchedAt: now, instances });
+        console.log(`Loaded ${instances.length} SearXNG instances`);
+        return instances;
     } catch (error) {
-        console.error('Error fetching SearXNG instances:', error);
-        
-        // Fallback to some known instances if fetch fails
-        const fallbackInstances = [
-            'https://baresearch.org/',
-            'https://copp.gg/',
-            'https://darmarit.org/searx/',
-            'https://etsi.me/',
-            'https://fairsuch.net/'
-        ];
-        
-        instancesCache = fallbackInstances;
-        cacheTimestamp = now;
-        return fallbackInstances;
+        console.warn('Could not refresh SearXNG instances, using previous list:', error);
+        const instances = cached?.instances || FALLBACK_INSTANCES;
+        // Try again in a while rather than on every search.
+        const fetchedAt = now - CONFIG.INSTANCE_LIST_MAX_AGE_MS + CONFIG.INSTANCE_LIST_RETRY_MS;
+        await store(KEYS.INSTANCES, { fetchedAt, instances });
+        return instances;
     }
 }
 
-/**
- * Select a random SearXNG instance
- * @returns {Promise<string>} Random instance URL
- */
-async function getRandomInstance() {
-    const instances = await fetchSearXNGInstances();
-    const randomIndex = Math.floor(Math.random() * instances.length);
-    return instances[randomIndex];
-}
+async function fetchResults(instanceUrl, engine, query) {
+    const searchUrl = new URL('search', instanceUrl);
+    searchUrl.searchParams.set('q', query);
+    searchUrl.searchParams.set('engines', engine);
+    searchUrl.searchParams.set('language', CONFIG.SEARCH_LANGUAGE);
 
-/**
- * Fetch search results using SearXNG
- * @param {string} query - The search query
- * @param {number} start - Starting result index (ignored, only first page)
- * @returns {Promise<Array>} Array of search results
- */
-export async function fetchSearchResults(query, start = 0) {
-    console.log("Fetching SearXNG results for:", query);
-    
-    try {
-        const instanceUrl = await getRandomInstance();
-        console.log("Using SearXNG instance:", instanceUrl);
-        
-        // Build search URL - most SearXNG instances use /search endpoint
-        const searchUrl = new URL(instanceUrl);
-        searchUrl.searchParams.set('q', query);
-        searchUrl.searchParams.set('engines', 'google');
-        searchUrl.searchParams.set('language', 'en');
-        
-        const headers = new Headers({
+    const response = await fetch(searchUrl.toString(), {
+        headers: {
             'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
             'Accept-Language': 'en-US,en;q=0.5',
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-            'Accept-Encoding': 'gzip, deflate, br',
-            'DNT': '1',
-            'Connection': 'keep-alive',
-            'Upgrade-Insecure-Requests': '1'
-        });
-        
-        const options = {
-            method: 'GET',
-            headers: headers,
-            credentials: 'omit',
-            signal: AbortSignal.timeout(CONFIG.GOOGLE_SEARCH_TIMEOUT || 15000)
-        };
-        
-        const response = await fetch(searchUrl.toString(), options);
-        
-        if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        
-        const html = await response.text();
-        const results = parseSearchResults(html, response.url || searchUrl.toString());
-        
-        console.log(`Successfully parsed ${results.length} SearXNG search results for "${query}"`);
-        
-        return results;
-        
-    } catch (error) {
-        console.error(`Error fetching SearXNG results for "${query}":`, error);
-        throw error;
+        },
+        credentials: 'omit',
+        signal: AbortSignal.timeout(CONFIG.SEARCH_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+        throw new Error(response.status === 429 ? 'Rate limited (HTTP 429)' : `HTTP ${response.status}`);
     }
+
+    const html = await response.text();
+    const results = parseSearchResults(html, response.url || searchUrl.toString());
+    if (results.length === 0) {
+        // SearXNG answers 200 with no results when the engine failed or a bot check blocked us.
+        throw new Error('No results');
+    }
+    return results.map(({ title, url, extract, timestamp }) => ({ title, url, extract, timestamp }));
 }
 
 /**
- * Perform a search using SearXNG
- * @param {string} query - The search query
- * @param {number} start - Starting result index (ignored, only first page)
- * @returns {Promise<Object>} Search result object with query, results, and metadata
+ * Search for a query, trying up to SEARCH_ATTEMPTS_PER_CRAWL different
+ * instances. Always resolves to a result set in the backend's format;
+ * `success` says whether it has results.
  */
-export async function performSearch(query, start = 0) {
-    try {
+export async function search(query) {
+    const instances = await getInstances();
+    let health = await retrieve(KEYS.INSTANCE_HEALTH) || {};
+    const tried = [];
+    let resultSet = null;
+
+    for (let attempt = 0; attempt < CONFIG.SEARCH_ATTEMPTS_PER_CRAWL; attempt++) {
+        const instance = pickInstance(instances, health, Date.now(), Math.random, tried);
+        if (!instance) {
+            break;
+        }
+        tried.push(instance.url);
+        const engine = pickEngine(instance.engines);
         const startTime = Date.now();
-        const results = await fetchSearchResults(query, start);
-        const endTime = Date.now();
-        
-        return {
-            query: query,
-            results: results,
-            timestamp: startTime,
-            duration: endTime - startTime,
-            success: true,
-            resultCount: results.length,
-            start: 0 // Always first page
-        };
-        
-    } catch (error) {
-        console.error(`SearXNG search failed for "${query}":`, error.message);
-        
-        return {
-            query: query,
-            results: [],
-            timestamp: Date.now(),
-            duration: 0,
-            success: false,
-            error: {
-                name: error?.name || 'UnknownError',
-                message: error?.message || 'Unknown error occurred'
-            },
-            resultCount: 0,
-            start: 0
-        };
+
+        try {
+            const results = await fetchResults(instance.url, engine, query);
+            health = recordInstanceOutcome(health, instance.url, true, Date.now());
+            resultSet = buildResultSet(query, instance.url, engine, startTime, results, null);
+            break;
+        } catch (error) {
+            console.warn(`Search for "${query}" via ${engine} on ${instance.url} failed:`, error.message);
+            health = recordInstanceOutcome(health, instance.url, false, Date.now());
+            resultSet = buildResultSet(query, instance.url, engine, startTime, [], error.message || String(error));
+        }
     }
+
+    await store(KEYS.INSTANCE_HEALTH, health);
+    return resultSet || buildResultSet(query, null, null, Date.now(), [], 'No search instance available right now');
 }
 
-// Legacy function names for backward compatibility
-export const fetchGoogleResults = fetchSearchResults;
-export const performGoogleSearch = performSearch;
+function buildResultSet(query, instance, engine, startTime, results, error) {
+    return {
+        query,
+        results,
+        timestamp: startTime,
+        duration: Date.now() - startTime,
+        success: results.length > 0,
+        resultCount: results.length,
+        engine,
+        instance,
+        error_message: error,
+    };
+}
