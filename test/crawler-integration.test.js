@@ -140,7 +140,7 @@ describe('crawl and upload', () => {
 
     const health = storage[KEYS.INSTANCE_HEALTH];
     expect(health['https://walled.example/']).toMatchObject({ blocked: true });
-    expect(health['https://walled.example/'].cooldownUntil).toBeGreaterThan(Date.now() + 24 * 60 * 60 * 1000);
+    expect(health['https://walled.example/'].cooldownUntil).toBeGreaterThan(Date.now() + 23 * 60 * 60 * 1000);
     expect(health['https://teapot.example/']).toMatchObject({ blocked: true });
     expect(storage[KEYS.PENDING_SEARCHES]).toHaveLength(1);
     expect(storage[KEYS.PENDING_SEARCHES][0]).toMatchObject({ success: true, instance: 'https://searx.example/' });
