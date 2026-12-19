@@ -72,7 +72,7 @@ describe('crawl and upload', () => {
     expect(pending).toMatchObject({ success: true, resultCount: 3, engine: 'bing', instance: 'https://searx.example/', error_message: null, searchIndex: 1 });
     expect(storage[KEYS.QUERY_POOL]).toHaveLength(1);
     expect(storage[KEYS.PENDING_SUGGESTIONS]).toHaveLength(2);
-    expect(storage[KEYS.STATS].today).toEqual({ searches: 1, successful: 1, results: 3, requests: 1, blocked: 0 });
+    expect(storage[KEYS.STATS].today).toEqual({ searches: 1, successful: 1, results: 3 });
     expect(storage[KEYS.ACTIVITY][0]).toMatchObject({ kind: 'search', ok: true, results: 3, engine: 'bing' });
   });
 
@@ -144,7 +144,6 @@ describe('crawl and upload', () => {
     expect(health['https://teapot.example/']).toMatchObject({ blocked: true });
     expect(storage[KEYS.PENDING_SEARCHES]).toHaveLength(1);
     expect(storage[KEYS.PENDING_SEARCHES][0]).toMatchObject({ success: true, instance: 'https://searx.example/' });
-    expect(storage[KEYS.STATS].today).toMatchObject({ searches: 1, requests: 3, blocked: 2 });
   });
 
   test('when only anti-bot checks answer, nothing is recorded and the query is kept', async () => {
@@ -156,7 +155,6 @@ describe('crawl and upload', () => {
 
     expect(storage[KEYS.PENDING_SEARCHES]).toBeUndefined();
     expect(storage[KEYS.QUERY_POOL]).toHaveLength(2);
-    expect(storage[KEYS.STATS].today).toMatchObject({ searches: 0, requests: 1, blocked: 1 });
     expect(storage[KEYS.ACTIVITY][0]).toMatchObject({ kind: 'search', ok: false, error: 'Blocked by an anti-bot check (go-away) on searx.example' });
   });
 
@@ -189,7 +187,7 @@ describe('crawl and upload', () => {
     expect(storage[KEYS.INSTANCE_HEALTH]).toEqual({});
     expect(storage[KEYS.PENDING_SEARCHES]).toBeUndefined();
     expect(storage[KEYS.QUERY_POOL]).toHaveLength(2);
-    expect(storage[KEYS.STATS].today).toMatchObject({ searches: 0, requests: 1, blocked: 0 });
+    expect(storage[KEYS.STATS]).toBeUndefined();
   });
 
   test('does nothing while the browser is offline', async () => {

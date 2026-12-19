@@ -83,11 +83,6 @@ section, details {
   color: var(--muted-color);
 }
 
-.stat-detail {
-  font-size: 0.7rem;
-  color: var(--muted-color);
-}
-
 .interval {
   display: flex;
   align-items: center;

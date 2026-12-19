@@ -90,18 +90,15 @@ async function fetchResults(instanceUrl, engine, query) {
 /**
  * Search for a query on up to SEARCH_ATTEMPTS_PER_CRAWL different instances,
  * skipping past instances that answer with an anti-bot check. Resolves to
- * `{ resultSet, error, requests, blocked }`: a result set in the backend's format (`success` says
+ * `{ resultSet, error }`: a result set in the backend's format (`success` says
  * whether it has results), or a null resultSet and the reason when nothing
- * worth recording happened, e.g. no instance could be reached. `requests` is
- * how many instances were contacted and `blocked` how many of those answered
- * with an anti-bot check.
+ * worth recording happened, e.g. no instance could be reached.
  */
 export async function search(query) {
     const instances = await getInstances();
     let health = await retrieve(KEYS.INSTANCE_HEALTH) || {};
     const tried = [];
     let attempts = 0;
-    let blocked = 0;
     let resultSet = null;
     let lastError = null;
     // Failures are only logged if no instance succeeds, to keep retries quiet.
@@ -129,7 +126,6 @@ export async function search(query) {
             failures.push(`Search for "${query}" via ${engine} on ${instance.url} failed, attempt ${tried.length}/${CONFIG.SEARCH_MAX_INSTANCES_PER_CRAWL}: ${error.message}`);
             if (error instanceof BlockedError) {
                 health = recordInstanceBlocked(health, instance.url, Date.now());
-                blocked++;
                 lastError = `${error.message} on ${new URL(instance.url).host}`;
                 continue;
             }
@@ -148,12 +144,7 @@ export async function search(query) {
     }
 
     await store(KEYS.INSTANCE_HEALTH, health);
-    return {
-        resultSet,
-        error: resultSet ? null : lastError || 'No search server reachable right now',
-        requests: tried.length,
-        blocked,
-    };
+    return { resultSet, error: resultSet ? null : lastError || 'No search server reachable right now' };
 }
 
 function buildResultSet(query, instance, engine, startTime, results, error) {

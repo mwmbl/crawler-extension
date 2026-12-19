@@ -11,8 +11,6 @@ const elements = {
   statusText: document.querySelector('#status-text'),
   statusDetail: document.querySelector('#status-detail'),
   todayResults: document.querySelector('#today-results'),
-  todayBlocked: document.querySelector('#today-blocked'),
-  todayBlockedPercent: document.querySelector('#today-blocked-percent'),
   totalResults: document.querySelector('#total-results'),
   interval: document.querySelector('#interval'),
   saveDataNote: document.querySelector('#save-data-note'),
@@ -77,10 +75,6 @@ function renderStatus(now) {
 function renderStats(now) {
   const stats = currentStats(state.stats, now);
   elements.todayResults.textContent = formatNumber(stats.today.results);
-  const { requests = 0, blocked = 0 } = stats.today;
-  elements.todayBlocked.textContent = formatNumber(blocked);
-  elements.todayBlockedPercent.hidden = requests === 0;
-  elements.todayBlockedPercent.textContent = `(${Math.round(100 * blocked / requests)}% blocked)`;
   elements.totalResults.textContent = formatNumber(stats.total.uploadedResults);
 }
 
