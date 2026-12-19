@@ -160,6 +160,22 @@ describe('crawl and upload', () => {
     expect(storage[KEYS.ACTIVITY][0]).toMatchObject({ kind: 'search', ok: false, error: 'Blocked by an anti-bot check (go-away) on searx.example' });
   });
 
+  test('when every instance is resting, the crawl says so in the console', async () => {
+    storage[KEYS.INSTANCE_HEALTH] = { 'https://searx.example/': { blocked: true, cooldownUntil: Date.now() + 60 * 60 * 1000 } };
+
+    const { warn } = console;
+    const warned = [];
+    console.warn = message => warned.push(message);
+    try {
+      await crawl();
+    } finally {
+      console.warn = warn;
+    }
+
+    expect(requests.some(r => r.url.startsWith('https://searx.example/search'))).toBe(false);
+    expect(warned).toContainEqual(expect.stringMatching(/gave up: Every search server is resting after recent failures$/));
+  });
+
   test('network errors are not blamed on the instance, and the query is kept for later', async () => {
     globalThis.fetch = async (url, options) => {
       if (String(url).startsWith('https://searx.example/search')) {

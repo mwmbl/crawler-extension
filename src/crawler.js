@@ -94,6 +94,7 @@ export async function crawl() {
     const requestStats = recordRequestsInStats(latest[KEYS.STATS] || stored[KEYS.STATS], { requests, blocked });
     if (!resultSet) {
         // No search to record (unreachable, or only anti-bot checks). Keep the query for later.
+        console.warn(`Search for "${query}" gave up: ${error}`);
         await storeMany({ [KEYS.QUERY_POOL]: [...pool, query], [KEYS.STATS]: requestStats });
         await logActivity({ kind: 'search', ok: false, query, error });
         return;
