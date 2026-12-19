@@ -14,11 +14,7 @@ export const KEYS = {
   STATS: 'stats',
   ACTIVITY: 'activity',
   USER_ID: 'user_id',
-  SCHEMA_VERSION: 'schema_version',
 };
-
-// Stored as a number (JSON has no Infinity): paused until the user resumes.
-export const PAUSED_INDEFINITELY = Number.MAX_SAFE_INTEGER;
 
 // Callback style: Firefox's MV2 `chrome.*` namespace doesn't return promises.
 function callChrome(fn, ...args) {

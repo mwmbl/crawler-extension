@@ -10,8 +10,8 @@
  * action, so the crawler picks up where it left off whenever the browser runs.
  */
 
-import { crawl, upload, migrateStorage } from "./crawler.js";
-import { KEYS, PAUSED_INDEFINITELY, retrieveMany } from "./storage.js";
+import { crawl, upload } from "./crawler.js";
+import { KEYS, retrieveMany } from "./storage.js";
 import { CONFIG } from "./config.js";
 import { effectiveIntervalMinutes, isPaused, prefersSavingData } from "./timing.js";
 
@@ -21,7 +21,6 @@ export const ACTIONS = {
     CRAWL: 'crawl',
     UPLOAD: 'upload',
     WAIT: 'wait',
-    IDLE: 'idle',
 };
 
 const MAX_ACTIONS_PER_TICK = 5;
@@ -44,7 +43,7 @@ function uploadDueAt(state, paused, config) {
 
 function crawlDueAt(state, paused, now, config) {
     if (paused) {
-        return state.pausedUntil >= PAUSED_INDEFINITELY ? Infinity : state.pausedUntil;
+        return state.pausedUntil;
     }
     if (!state.lastCrawlTime) {
         return 0;
@@ -57,7 +56,7 @@ function crawlDueAt(state, paused, now, config) {
 /**
  * Pure decision function: given a snapshot of the scheduler state and the
  * current time, returns the single next action to take. WAIT carries an
- * `until` timestamp; IDLE means nothing is due until the user changes something.
+ * `until` timestamp.
  */
 export function decideNextAction(state, now, config = CONFIG) {
     const paused = isPaused(state.pausedUntil, now);
@@ -71,7 +70,7 @@ export function decideNextAction(state, now, config = CONFIG) {
         return { type: ACTIONS.CRAWL };
     }
     const until = Math.min(uploadAt, crawlAt);
-    return until === Infinity ? { type: ACTIONS.IDLE } : { type: ACTIONS.WAIT, until };
+    return { type: ACTIONS.WAIT, until };
 }
 
 export async function loadSchedulerState() {
@@ -100,13 +99,8 @@ function armWatchdog() {
     scheduleAlarm(Date.now() + CONFIG.ERROR_RETRY_MS);
 }
 
-function clearAlarm() {
-    return new Promise(resolve => chrome.alarms.clear(TICK_ALARM, () => resolve()));
-}
-
 let activeTick = null;
 let rerunRequested = false;
-let migrated = null;
 
 /**
  * Run a scheduler tick unless one is already in progress. If one is, it's
@@ -124,8 +118,6 @@ export function runTick(reason) {
 
     activeTick = (async () => {
         try {
-            migrated = migrated || migrateStorage();
-            await migrated;
             do {
                 rerunRequested = false;
                 await tick(reason);
@@ -143,12 +135,6 @@ async function tick(reason) {
 
     for (let i = 0; i < MAX_ACTIONS_PER_TICK; i++) {
         const action = decideNextAction(await loadSchedulerState(), Date.now());
-
-        if (action.type === ACTIONS.IDLE) {
-            console.log('Paused, nothing to do until resumed');
-            await clearAlarm();
-            return;
-        }
 
         if (action.type === ACTIONS.WAIT) {
             scheduleAlarm(action.until);

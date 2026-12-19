@@ -1,5 +1,5 @@
 import { CONFIG } from "~/config";
-import { KEYS, PAUSED_INDEFINITELY, retrieveMany, store, removeKeys } from "~/storage";
+import { KEYS, retrieveMany, store, removeKeys } from "~/storage";
 import { currentStats } from "~/stats";
 import { effectiveIntervalMinutes, isPaused, prefersSavingData } from "~/timing";
 
@@ -56,13 +56,10 @@ function renderStatus(now) {
   const paused = isPaused(state.pausedUntil, now);
   elements.status.classList.toggle('paused', paused);
   elements.pause.textContent = paused ? 'Pause 1 more hour' : 'Pause for 1 hour';
-  elements.pause.hidden = paused && state.pausedUntil >= PAUSED_INDEFINITELY;
   elements.resume.hidden = !paused;
 
   if (paused) {
-    elements.statusText.textContent = state.pausedUntil >= PAUSED_INDEFINITELY
-      ? 'Paused'
-      : `Paused until ${formatTime(state.pausedUntil)}`;
+    elements.statusText.textContent = `Paused until ${formatTime(state.pausedUntil)}`;
     elements.statusDetail.textContent = 'Nothing is searched while paused.';
     return;
   }

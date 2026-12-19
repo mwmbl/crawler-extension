@@ -1,15 +1,13 @@
 /**
  * The crawler's two actions, crawl (one search) and upload, plus the activity
- * log and storage migration.
+ * log.
  */
 
 import { CONFIG } from "./config.js";
 import { search } from "./search.js";
 import { addSuggestions, fetchSuggestions, pickRandom, pickSuggestQuery, takeQuery } from "./queries.js";
-import { KEYS, PAUSED_INDEFINITELY, getUserId, removeKeys, retrieveMany, store, storeMany } from "./storage.js";
+import { KEYS, getUserId, retrieveMany, store, storeMany } from "./storage.js";
 import { currentStats, getDateString, recordSearchInStats, recordUploadInStats } from "./stats.js";
-
-const SCHEMA_VERSION = 2;
 
 /**
  * How long to wait before retrying after `failures` consecutive failed uploads.
@@ -177,51 +175,4 @@ export async function upload() {
         [KEYS.UPLOAD_RETRY_AT]: now + uploadRetryDelay(failures),
     });
     await logActivity({ kind: 'upload', ok: false, error: `${result.error}; will retry` });
-}
-
-const LEGACY_KEYS = [
-    'generate_dataset', 'google', 'current_date', 'daily_query_dataset', 'completed_searches', 'search_count',
-    'daily_complete', 'last_search_time', 'query_generation_state', 'unsent_data', 'unsent_last_attempt',
-    'seed_terms', 'num_queries', 'event_history',
-];
-
-function legacySearchToPending(resultSet) {
-    const { error, ...rest } = resultSet;
-    return { ...rest, error_message: error ? error.message || String(error) : null };
-}
-
-/**
- * One-off conversion from the old once-a-day design's storage: keeps the
- * user's on/off choice (off becomes paused), unsent data and seed terms.
- */
-export async function migrateStorage() {
-    const stored = await retrieveMany([KEYS.SCHEMA_VERSION, KEYS.PENDING_SEARCHES, KEYS.PENDING_SUGGESTIONS, ...LEGACY_KEYS]);
-    if (stored[KEYS.SCHEMA_VERSION] >= SCHEMA_VERSION) {
-        return;
-    }
-
-    const updates = { [KEYS.SCHEMA_VERSION]: SCHEMA_VERSION };
-    if (stored.generate_dataset === false) {
-        updates[KEYS.PAUSED_UNTIL] = PAUSED_INDEFINITELY;
-    }
-    if (Array.isArray(stored.seed_terms) && stored.seed_terms.length > 0) {
-        updates[KEYS.TERMS] = stored.seed_terms;
-    }
-
-    const searches = [...(stored.unsent_data?.searchResults || [])];
-    const suggestions = [...(stored.unsent_data?.queryDataset || [])];
-    if (!stored.daily_complete) {
-        searches.push(...(stored.completed_searches || []));
-        suggestions.push(...(stored.daily_query_dataset || []));
-    }
-    if (searches.length > 0) {
-        updates[KEYS.PENDING_SEARCHES] = appendCapped(
-            stored[KEYS.PENDING_SEARCHES], searches.map(legacySearchToPending), CONFIG.MAX_PENDING_SEARCHES);
-        updates[KEYS.PENDING_SUGGESTIONS] = appendCapped(
-            stored[KEYS.PENDING_SUGGESTIONS], suggestions, CONFIG.MAX_PENDING_SUGGESTIONS);
-    }
-
-    await storeMany(updates);
-    await removeKeys(LEGACY_KEYS);
-    console.log('Migrated storage to schema version', SCHEMA_VERSION);
 }

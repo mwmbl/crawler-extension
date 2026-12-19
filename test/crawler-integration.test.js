@@ -1,7 +1,7 @@
 import { expect, test, describe, beforeEach } from 'vitest'
-import { crawl, upload, migrateStorage } from '../src/crawler'
+import { crawl, upload } from '../src/crawler'
 import { runTick } from '../src/scheduler'
-import { KEYS, PAUSED_INDEFINITELY } from '../src/storage'
+import { KEYS } from '../src/storage'
 
 const RESULTS_PAGE = `<html><body>${[1, 2, 3].map(i => `
 <article class="result"><h3><a href="https://site${i}.example/">Site ${i}</a></h3><p class="content">About ${i}</p></article>`).join('')}
@@ -145,35 +145,9 @@ describe('crawl and upload', () => {
 
 describe('runTick', () => {
   test('crawls once, then sets an alarm for the next crawl', async () => {
-    storage[KEYS.SCHEMA_VERSION] = 2;
     await runTick('test');
 
     expect(storage[KEYS.PENDING_SEARCHES]).toHaveLength(1);
     expect(alarms['crawler-tick']).toBe(storage[KEYS.LAST_CRAWL_TIME] + 60 * 1000);
-  });
-});
-
-describe('migrateStorage', () => {
-  test('keeps the old off switch as a pause, and unsent data and seed terms', async () => {
-    Object.assign(storage, {
-      generate_dataset: false,
-      seed_terms: ['history'],
-      daily_complete: true,
-      completed_searches: [{ query: 'already sent' }],
-      unsent_data: {
-        queryDataset: [{ query: 'a', suggestion: 'ab', source_term: 'a', timestamp: 1 }],
-        searchResults: [{ query: 'ab', results: [], success: false, resultCount: 0, error: { name: 'Error', message: 'boom' } }],
-      },
-      event_history: [],
-    });
-
-    await migrateStorage();
-
-    expect(storage[KEYS.PAUSED_UNTIL]).toBe(PAUSED_INDEFINITELY);
-    expect(storage[KEYS.TERMS]).toEqual(['history']);
-    expect(storage[KEYS.PENDING_SEARCHES]).toEqual([{ query: 'ab', results: [], success: false, resultCount: 0, error_message: 'boom' }]);
-    expect(storage[KEYS.PENDING_SUGGESTIONS]).toHaveLength(1);
-    expect(storage.generate_dataset).toBeUndefined();
-    expect(storage.unsent_data).toBeUndefined();
   });
 });

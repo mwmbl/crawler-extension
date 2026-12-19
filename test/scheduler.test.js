@@ -1,6 +1,5 @@
 import { expect, test, describe } from 'vitest'
 import { decideNextAction, ACTIONS } from '../src/scheduler'
-import { PAUSED_INDEFINITELY } from '../src/storage'
 
 const MINUTE = 60 * 1000;
 const config = {
@@ -62,7 +61,4 @@ describe('decideNextAction', () => {
     expect(decide({ pausedUntil: now - 1, lastCrawlTime: now - 5 * MINUTE }).type).toBe(ACTIONS.CRAWL);
   });
 
-  test('idles when paused indefinitely with nothing to send', () => {
-    expect(decide({ pausedUntil: PAUSED_INDEFINITELY })).toEqual({ type: ACTIONS.IDLE });
-  });
 });
