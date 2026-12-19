@@ -86,11 +86,25 @@ builds stay in sync instead of drifting apart. Install by switching to Firefox:
 
 To see the logs, click on the Inspect button, and the usual developer tools window pops up. You can click on Console to see console logs, Storage > Extension Storage to see what's in local storage, etc.
 
-To test on Firefox for Android, enable USB debugging on the phone and "Remote debugging
-via USB" in Firefox Nightly's settings, then run:
+To test on Firefox for Android:
+
+1. Enable USB debugging in the phone's Android developer options.
+2. In Firefox on the phone, open ⋮ → Settings, scroll to the **Advanced** section near the
+   bottom, and turn on **Remote debugging via USB**. Do this in the same Firefox edition
+   you pass to `--firefox-apk`. Leave at least one tab open.
+3. Run (`adb devices` lists device IDs):
 
 ```
-npx web-ext run -t firefox-android --adb-device <device-id> --firefox-apk org.mozilla.fenix -s dist/firefox
+npm run build:firefox
+npx web-ext run -t firefox-android --adb-device <device-id> --firefox-apk org.mozilla.firefox -s dist/firefox
 ```
 
-(`adb devices` lists device IDs.)
+Use `org.mozilla.firefox` for release Firefox, `org.mozilla.firefox_beta` for Beta, or
+`org.mozilla.fenix` for Nightly. If `web-ext` keeps waiting for remote debugging,
+`adb shell cat /proc/net/unix | grep firefox-debugger-socket` should print a line while
+Firefox is open; if it doesn't, the setting isn't on in that Firefox edition.
+
+To see the extension's logs, use desktop Firefox: open `about:debugging` → Setup → Enable USB
+Devices, connect to the phone in the sidebar (accept the prompt on the phone), then click
+**Inspect** next to the extension under Extensions. `adb logcat -s GeckoConsole` also
+shows console output.
