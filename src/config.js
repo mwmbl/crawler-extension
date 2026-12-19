@@ -95,7 +95,7 @@ export const CONFIG = {
     INSTANCE_MIN_SUCCESS_PERCENTAGE: 80,
     INSTANCE_COOLDOWN_BASE_MS: 30 * MINUTE_MS,
     INSTANCE_COOLDOWN_MAX_MS: 24 * HOUR_MS,
-    INSTANCE_BLOCKED_COOLDOWN_MS: 7 * 24 * HOUR_MS,
+    INSTANCE_BLOCKED_COOLDOWN_MS: 24 * HOUR_MS,
 
     // Uploading: small, frequent batches so short browser sessions still count.
     UPLOAD_BATCH_SIZE: 10,
