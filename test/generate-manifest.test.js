@@ -37,4 +37,9 @@ describe('buildManifest', () => {
   test('throws for an unknown target', () => {
     expect(() => buildManifest('safari')).toThrow(/Unknown manifest target/);
   });
+
+  test('overrides the version when one is given, and rejects invalid versions', () => {
+    expect(buildManifest('chromium', '0.8.3').version).toBe('0.8.3');
+    expect(() => buildManifest('firefox', '0.8.3-beta')).toThrow(/Invalid extension version/);
+  });
 });

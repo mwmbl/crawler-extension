@@ -1,0 +1,69 @@
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Serialize releases so two quick merges can't compute the same version.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && 'release' || github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # need tags to compute the next version
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npx vitest run
+
+      - name: Compute version
+        id: version
+        run: echo "version=$(node scripts/next-version.js)" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        env:
+          NODE_ENV: production
+          EXTENSION_VERSION: ${{ steps.version.outputs.version }}
+        run: npm run build
+
+      - name: Package
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p release
+          for target in firefox chromium; do
+            (cd "dist/$target" && zip -qr "../../release/mwmbl-crawler-$target-$VERSION.zip" .)
+          done
+          ls -l release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extension-${{ steps.version.outputs.version }}
+          path: release/*.zip
+
+      - name: Publish GitHub release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "v$VERSION" release/*.zip \
+            --target "$GITHUB_SHA" \
+            --title "v$VERSION" \
+            --generate-notes
