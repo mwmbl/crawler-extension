@@ -16,24 +16,20 @@ Screenshot
 What it does
 ------------
 
-**The extension respects your privacy.** It doesn't scan your browser history, read your searches, or access the pages you visit. Nothing about your browsing activity is monitored. Instead, it separately crawls a website every few minutes.
+**The extension respects your privacy.** It doesn't scan your browser history, read your searches, or access the pages you visit. Nothing about your browsing activity is monitored.
 
-The pages crawled are determined by a central server at `mwmbl.org`. They are mostly restricted to a [curated set of ~8000 domains](https://github.com/mwmbl/mwmbl/blob/main/mwmbl/hn_top_domains_filtered.py) (currently determined by analysing Hacker News votes) and pages linked from those domains.
+Instead, once a minute (you can make it less often), it searches for one popular query and sends the ranked results to Mwmbl. Mwmbl uses these rankings as a gold standard to measure and improve its own ranking (see [`mwmbl/rankeval`](https://github.com/mwmbl/mwmbl/tree/main/mwmbl/rankeval)).
 
-The URLs to crawl are returned in batches from the Mwmbl server. The browser extension then crawls each URL, one at a time, in order to minimize bandwidth and CPU used.
+- **Queries** come from Google's autocomplete suggestions, a few at a time: at most one suggestion request per search, and only when the extension is running low on queries.
+- **Searches** go through public [SearXNG](https://docs.searxng.org/) instances. The extension uses [searx.space](https://searx.space)'s measurements to pick instances that are working, and asks each for one engine (such as Bing or DuckDuckGo) that searx.space saw working there. An instance that fails is left alone for a while. Many instances put an anti-bot check (such as Anubis or go-away) in front of searches; the extension doesn't try to get past these, it skips that instance for a week and tries another.
+- **Results** are sent to Mwmbl in small batches (every 10 searches, or every 30 minutes), so short browser sessions still count. If sending fails, they're kept and sent later.
 
-For each URL, if downloading is allowed by `robots.txt`, the extension downloads the URL and attempts to extract the title and the beginning of the body text. The results are batched up together, and the completed batch is then sent to the central server.
+It works in the background whenever your browser is open, and picks up where it left off after the browser is closed. You don't need an account or an API key. On a connection where the browser asks to save data, searches are at least 10 minutes apart.
 
-What do the emojis mean?
-------------------------
+The popup
+---------
 
-When you click the Mwmbl extension icon, you can get a view into what's happening with the crawler process. Emojis are used as a shorthand for various situations:
-
- - 🤖 means the URL was blocked by `robots.txt`
- - ⏰ means the page timed out (we allow 3s for the page to load)
- - 😵 means we got a 404 (with a plan to extend this to 4xx)
- - ❌ means some other kind of error
- - ✅ means we got a 2xx result.
+Click the Mwmbl icon to see what the crawler is doing: how many results it found today and has sent to Mwmbl, when the next search is, and a log of recent activity (✅ search worked, ❌ search failed, 📤 results sent). You can change how often it searches, or **Pause for 1 hour** (press again to add another hour) and **Resume**. To turn it off completely, disable the extension in your browser.
 
 
 Installation
@@ -45,7 +41,7 @@ On Android, crawling mostly happens while Firefox is open, because Android suspe
 background apps. Progress is saved, so the crawler continues where it left off.
 Chrome for Android doesn't support extensions.
 
-A Chromium/Manifest V3 build (for Chrome, Edge, Brave, and other Chromium-based browsers) is in progress (see [MV3_MIGRATION_PLAN.md](./MV3_MIGRATION_PLAN.md)); it builds (`npm run build:chromium`) and the background logic now runs in an MV3 service worker, but it hasn't been smoke-tested in Chrome yet, so it isn't yet ready for day-to-day use.
+A Chromium/Manifest V3 build (for Chrome, Edge, Brave, and other Chromium-based browsers) is in progress (see [MV3_MIGRATION_PLAN.md](./MV3_MIGRATION_PLAN.md)); it builds (`npm run build:chromium`) and the background logic runs in an MV3 service worker, but it hasn't been smoke-tested in Chrome yet, so it isn't yet ready for day-to-day use.
 
 
 

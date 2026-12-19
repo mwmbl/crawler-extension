@@ -1,64 +1,64 @@
 import { expect, test, describe } from 'vitest'
 import { decideNextAction, ACTIONS } from '../src/scheduler'
 
-const config = { SEARCHES_PER_DAY: 2, SEARCH_INTERVAL_MINUTES: 1, UNSENT_RETRY_MINUTES: 60 };
 const MINUTE = 60 * 1000;
+const config = {
+  DEFAULT_INTERVAL_MINUTES: 1,
+  SAVE_DATA_MIN_INTERVAL_MINUTES: 10,
+  UPLOAD_BATCH_SIZE: 10,
+  UPLOAD_MAX_AGE_MS: 30 * MINUTE,
+};
 const now = Date.UTC(2026, 11, 18, 12, 0, 0);
-const nextMidnight = Date.UTC(2026, 11, 19);
 
 const state = (overrides = {}) => ({
-  enabled: true,
-  currentDate: '2026-12-18',
-  hasUnsentData: false,
-  lastUnsentAttempt: null,
-  dailyComplete: false,
-  datasetSize: 100,
-  searchCount: 0,
-  lastSearchTime: null,
+  pausedUntil: null,
+  intervalMinutes: 2,
+  lastCrawlTime: null,
+  pendingSearchCount: 0,
+  oldestPendingTime: null,
+  uploadRetryAt: null,
+  saveData: false,
   ...overrides,
 });
 
+const decide = (overrides) => decideNextAction(state(overrides), now, config);
+
 describe('decideNextAction', () => {
-  test('does nothing when disabled, even if work is pending', () => {
-    expect(decideNextAction(state({ enabled: false, currentDate: '2026-12-17' }), now, config))
-      .toEqual({ type: ACTIONS.DISABLED });
+  test('crawls straight away the first time, then every interval', () => {
+    expect(decide({}).type).toBe(ACTIONS.CRAWL);
+    expect(decide({ lastCrawlTime: now - 30 * 1000 })).toEqual({ type: ACTIONS.WAIT, until: now + 90 * 1000 });
+    expect(decide({ lastCrawlTime: now - 2 * MINUTE }).type).toBe(ACTIONS.CRAWL);
   });
 
-  test('starts a new day when the stored date is stale or missing', () => {
-    expect(decideNextAction(state({ currentDate: '2026-12-17' }), now, config).type).toBe(ACTIONS.START_NEW_DAY);
-    expect(decideNextAction(state({ currentDate: undefined }), now, config).type).toBe(ACTIONS.START_NEW_DAY);
+  test('keeps searches at least 10 minutes apart when the browser asks to save data', () => {
+    expect(decide({ lastCrawlTime: now - 5 * MINUTE, saveData: true }))
+      .toEqual({ type: ACTIONS.WAIT, until: now + 5 * MINUTE });
   });
 
-  test('generates the dataset before searching', () => {
-    expect(decideNextAction(state({ datasetSize: 0 }), now, config).type).toBe(ACTIONS.GENERATE_DATASET);
+  test('does not wait for a last crawl time in the future (clock went backwards)', () => {
+    expect(decide({ lastCrawlTime: now + 60 * MINUTE })).toEqual({ type: ACTIONS.WAIT, until: now + 2 * MINUTE });
   });
 
-  test('searches immediately at first, then waits for the search interval', () => {
-    expect(decideNextAction(state(), now, config).type).toBe(ACTIONS.SEARCH);
-    expect(decideNextAction(state({ searchCount: 1, lastSearchTime: now - 10 * 1000 }), now, config))
-      .toEqual({ type: ACTIONS.WAIT, until: now + 50 * 1000 });
-    expect(decideNextAction(state({ searchCount: 1, lastSearchTime: now - MINUTE }), now, config).type)
-      .toBe(ACTIONS.SEARCH);
+  test('uploads once a batch is full or the oldest pending result has waited long enough', () => {
+    const recent = { lastCrawlTime: now, oldestPendingTime: now - 5 * MINUTE };
+    expect(decide({ ...recent, pendingSearchCount: 3 })).toEqual({ type: ACTIONS.WAIT, until: now + 2 * MINUTE });
+    expect(decide({ ...recent, pendingSearchCount: 10 }).type).toBe(ACTIONS.UPLOAD);
+    expect(decide({ ...recent, pendingSearchCount: 3, oldestPendingTime: now - 30 * MINUTE }).type).toBe(ACTIONS.UPLOAD);
   });
 
-  test('completes the quota once enough searches are done', () => {
-    expect(decideNextAction(state({ searchCount: 2, lastSearchTime: now }), now, config).type)
-      .toBe(ACTIONS.COMPLETE_QUOTA);
+  test('backs off a failed upload without holding up crawling', () => {
+    const failed = { pendingSearchCount: 10, oldestPendingTime: now - MINUTE, uploadRetryAt: now + 5 * MINUTE };
+    expect(decide(failed).type).toBe(ACTIONS.CRAWL);
+    expect(decide({ ...failed, lastCrawlTime: now })).toEqual({ type: ACTIONS.WAIT, until: now + 2 * MINUTE });
+    expect(decide({ ...failed, lastCrawlTime: now, uploadRetryAt: now + MINUTE }))
+      .toEqual({ type: ACTIONS.WAIT, until: now + MINUTE });
   });
 
-  test('waits for the next UTC day once the daily cycle is complete', () => {
-    expect(decideNextAction(state({ dailyComplete: true }), now, config))
-      .toEqual({ type: ACTIONS.WAIT, until: nextMidnight });
+  test('when paused, sends what was collected, then waits until the pause ends', () => {
+    const paused = { pausedUntil: now + 60 * MINUTE };
+    expect(decide({ ...paused, pendingSearchCount: 1, oldestPendingTime: now }).type).toBe(ACTIONS.UPLOAD);
+    expect(decide(paused)).toEqual({ type: ACTIONS.WAIT, until: now + 60 * MINUTE });
+    expect(decide({ pausedUntil: now - 1, lastCrawlTime: now - 5 * MINUTE }).type).toBe(ACTIONS.CRAWL);
   });
 
-  test('sends unsent data right away, then spaces out retries after a failure', () => {
-    expect(decideNextAction(state({ hasUnsentData: true }), now, config).type).toBe(ACTIONS.SEND_UNSENT);
-
-    const recentlyFailed = state({ hasUnsentData: true, lastUnsentAttempt: now - 10 * MINUTE, dailyComplete: true });
-    expect(decideNextAction(recentlyFailed, now, config))
-      .toEqual({ type: ACTIONS.WAIT, until: now + 50 * MINUTE });
-
-    // A pending retry doesn't block today's searches.
-    expect(decideNextAction({ ...recentlyFailed, dailyComplete: false }, now, config).type).toBe(ACTIONS.SEARCH);
-  });
 });

@@ -1,29 +1,65 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
   <head>
-    <!-- Metas -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mwmbl crawler</title>
 
-    <!-- Page title -->
-    <title>MWMBL - Search</title>
-    <meta name="description" content="The free, open-source and non-profit search engine.">
-
-    <!-- Fonts import -->
     <link rel="stylesheet" href="../../public/fonts/inter/inter.css">
-
-    <!-- CSS Stylesheets -->
     <link rel="stylesheet" type="text/css" href="../../assets/css/reset.css">
     <link rel="stylesheet" type="text/css" href="../../assets/css/theme.css">
     <link rel="stylesheet" type="text/css" href="../../assets/css/global.css">
   </head>
   <body>
+    <header class="header">
+      <img src="../../public/mwmbl48.png" alt="" width="32" height="32">
+      <h1>Mwmbl crawler</h1>
+    </header>
 
+    <section class="status" aria-live="polite">
+      <p class="status-line"><span class="status-dot"></span><span id="status-text">Starting…</span></p>
+      <p class="status-detail" id="status-detail"></p>
+    </section>
 
-    <p class="toggle"><span>Generate dataset</span><input type="checkbox" id="crawl" /><label for="crawl">Queries</label></p>
-    <p class="toggle"><span>Search Google</span><input type="checkbox" id="google" /><label for="google">Google</label></p>
+    <section class="stats">
+      <div class="stat">
+        <span class="stat-number" id="today-results">0</span>
+        <span class="stat-label">results today</span>
+      </div>
+      <div class="stat">
+        <span class="stat-number" id="today-blocked">0</span>
+        <span class="stat-label">searches blocked today</span>
+        <span class="stat-detail" id="today-blocked-percent" hidden></span>
+      </div>
+      <div class="stat">
+        <span class="stat-number" id="total-results">0</span>
+        <span class="stat-label">results sent to Mwmbl</span>
+      </div>
+    </section>
 
-    <ul class="log-list"></ul>
+    <section class="controls">
+      <label class="interval">
+        Search every
+        <select id="interval"></select>
+      </label>
+      <p class="note" id="save-data-note" hidden>Data Saver is on, so searches are at least 10 minutes apart.</p>
+      <div class="buttons">
+        <button type="button" id="pause">Pause for 1 hour</button>
+        <button type="button" id="resume" class="primary" hidden>Resume</button>
+      </div>
+    </section>
+
+    <details class="activity">
+      <summary>Recent activity</summary>
+      <ul class="log-list" id="activity"></ul>
+    </details>
+
+    <footer class="footer">
+      <p>Searches for popular queries in the background and sends the results to Mwmbl, to help it
+        rank pages well. It never looks at your browsing.</p>
+      <p><a href="https://mwmbl.org/stats" target="_blank" rel="noopener">See what everyone has contributed</a></p>
+    </footer>
+
     <script type="module" src="./popup.js"></script>
   </body>
 </html>

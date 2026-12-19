@@ -1,122 +1,148 @@
-import {retrieve, store} from "~/storage";
-import {MESSAGE_TYPES} from "~/messaging";
+import { CONFIG } from "~/config";
+import { KEYS, retrieveMany, store, removeKeys } from "~/storage";
+import { currentStats } from "~/stats";
+import { effectiveIntervalMinutes, isPaused, prefersSavingData } from "~/timing";
 
-const logListElement = document.querySelector('.log-list');
+const MINUTE_MS = 60 * 1000;
+const WATCHED_KEYS = [KEYS.PAUSED_UNTIL, KEYS.INTERVAL_MINUTES, KEYS.LAST_CRAWL_TIME, KEYS.STATS, KEYS.ACTIVITY];
 
-// TODO: create different types of elements based on the result
+const elements = {
+  status: document.querySelector('.status'),
+  statusText: document.querySelector('#status-text'),
+  statusDetail: document.querySelector('#status-detail'),
+  todayResults: document.querySelector('#today-results'),
+  todayBlocked: document.querySelector('#today-blocked'),
+  todayBlockedPercent: document.querySelector('#today-blocked-percent'),
+  totalResults: document.querySelector('#total-results'),
+  interval: document.querySelector('#interval'),
+  saveDataNote: document.querySelector('#save-data-note'),
+  pause: document.querySelector('#pause'),
+  resume: document.querySelector('#resume'),
+  activity: document.querySelector('#activity'),
+};
 
+let state = {};
 
-const getItemPrefix = (item) => {
-  let prefix = '❌';
-  if (item.status >= 200 && item.status < 300) {
-    prefix = '✅';
-  } else if (item.error !== null && item.error.name === 'NetworkError') {
-    prefix = '🌐';
-  } else if (item.error !== null && item.error.name === 'AbortError') {
-    prefix = '⏰';
-  } else if (item.status === 404) {
-    prefix = '😵';
+const formatNumber = (n) => n.toLocaleString();
+const formatTime = (timestamp) => new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+function formatMinutes(minutes) {
+  if (minutes % 60 === 0) {
+    const hours = minutes / 60;
+    return hours === 1 ? '1 hour' : `${hours} hours`;
   }
-
-  if (item.status !== null) {
-    prefix += ' ' + item.status;
-  }
-  return prefix;
+  return minutes === 1 ? '1 minute' : `${minutes} minutes`;
 }
 
-
-
-const createLogItem = (item) => {
-  const logElement = document.createElement('li');
-  logElement.classList.add(item.error !== null ? 'result-bad' : 'result-good');
-  const time = new Date(item.timestamp);
-  const hours = time.getHours()
-  const minutes = time.getMinutes();
-  const seconds = time.getSeconds();
-  
-  const prefix = getItemPrefix(item);
-  
-  // Handle different types of items
-  if (item.query) {
-    const queryText = item.query;
-    
-    if (item.searchIndex !== undefined) {
-      // This is a search result item
-      const resultCount = item.resultCount || 0;
-      const searchIndex = item.searchIndex;
-      logElement.textContent = `${hours}:${(minutes < 10 ? "0" : "") + minutes}:${(seconds < 10 ? "0" : "") + seconds} ${prefix} Search ${searchIndex}/10: "${queryText}" (${resultCount} results)`;
-    } else {
-      // This is a query generation item
-      const suggestionCount = item.suggestions ? item.suggestions.length : 0;
-      logElement.textContent = `${hours}:${(minutes < 10 ? "0" : "") + minutes}:${(seconds < 10 ? "0" : "") + seconds} ${prefix} Query: "${queryText}" (${suggestionCount} suggestions)`;
-    }
-  } else {
-    // This is a URL item (legacy)
-    const linkElement = document.createElement('a');
-    linkElement.href = item.url;
-    linkElement.innerText = (item.content === null || !item.content.title) ? item.url : item.content.title;
-    logElement.textContent = `${hours}:${(minutes < 10 ? "0" : "") + minutes}:${(seconds < 10 ? "0" : "") + seconds} ${prefix} `;
-    logElement.appendChild(linkElement);
+function formatCountdown(ms) {
+  const seconds = Math.max(0, Math.ceil(ms / 1000));
+  if (seconds < 60) {
+    return `${seconds}s`;
   }
-  
-  logListElement.prepend(logElement);
+  const minutes = Math.round(seconds / 60);
+  return minutes < 60 ? `${minutes} min` : formatMinutes(Math.round(minutes / 60) * 60);
 }
 
-(async () => {
-  // Load from event_history
-  let events = await retrieve('event_history');
-  
-  if (!events || events.length === 0) {
+function describeActivity(entry) {
+  if (entry.kind === 'upload') {
+    return entry.ok
+      ? `Sent ${formatNumber(entry.results)} results from ${entry.searches} searches to Mwmbl`
+      : `Couldn't send results: ${entry.error}`;
+  }
+  return entry.ok
+    ? `"${entry.query}": ${entry.results} results${entry.engine ? ` (${entry.engine})` : ''}`
+    : `"${entry.query}": ${entry.error || 'failed'}`;
+}
+
+function renderStatus(now) {
+  const paused = isPaused(state.pausedUntil, now);
+  elements.status.classList.toggle('paused', paused);
+  elements.pause.textContent = paused ? 'Pause 1 more hour' : 'Pause for 1 hour';
+  elements.resume.hidden = !paused;
+
+  if (paused) {
+    elements.statusText.textContent = `Paused until ${formatTime(state.pausedUntil)}`;
+    elements.statusDetail.textContent = 'Nothing is searched while paused.';
     return;
   }
-  
-  // Display the most recent events (up to 20)
-  // Reverse the order so most recent items appear at the top
-  const recentEvents = events.slice(0, 20);
-  recentEvents.reverse().forEach(item => {
-    createLogItem(item);
-  });
-})();
 
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  // Handle various message types
-  if (message.type === MESSAGE_TYPES.QUERY_GENERATED ||
-      message.type === MESSAGE_TYPES.SEARCH_FINISHED) {
-    createLogItem(message.item);
-  } else if (message.type === MESSAGE_TYPES.CRAWLER_PROGRESS) {
-    // Handle general crawler progress updates
-    console.log('Crawler progress:', message.progressType, message.data);
+  const intervalMs = effectiveIntervalMinutes(state.intervalMinutes, prefersSavingData()) * MINUTE_MS;
+  const nextCrawl = (state.lastCrawlTime || 0) + intervalMs;
+  elements.statusText.textContent = 'Helping Mwmbl';
+  const lastSearch = (state.activity || []).find(entry => entry.kind === 'search');
+  const next = nextCrawl > now ? `Next search in ${formatCountdown(nextCrawl - now)}.` : 'Searching now…';
+  elements.statusDetail.textContent = lastSearch ? `${next} Last: ${describeActivity(lastSearch)}` : next;
+}
+
+function renderStats(now) {
+  const stats = currentStats(state.stats, now);
+  elements.todayResults.textContent = formatNumber(stats.today.results);
+  const { requests = 0, blocked = 0 } = stats.today;
+  elements.todayBlocked.textContent = formatNumber(blocked);
+  elements.todayBlockedPercent.hidden = requests === 0;
+  elements.todayBlockedPercent.textContent = `(${Math.round(100 * blocked / requests)}% blocked)`;
+  elements.totalResults.textContent = formatNumber(stats.total.uploadedResults);
+}
+
+function renderActivity() {
+  const entries = state.activity || [];
+  elements.activity.replaceChildren(...(entries.length > 0 ? entries : [null]).map(entry => {
+    const item = document.createElement('li');
+    if (!entry) {
+      item.classList.add('empty');
+      item.textContent = 'Nothing yet.';
+      return item;
+    }
+    item.classList.add(entry.ok ? 'result-good' : 'result-bad');
+    const icon = entry.kind === 'upload' ? (entry.ok ? '📤' : '⚠️') : (entry.ok ? '✅' : '❌');
+    item.textContent = `${formatTime(entry.time)} ${icon} ${describeActivity(entry)}`;
+    item.title = item.textContent;
+    return item;
+  }));
+}
+
+function render() {
+  const now = Date.now();
+  renderStatus(now);
+  renderStats(now);
+  renderActivity();
+  elements.interval.value = String(state.intervalMinutes);
+  elements.saveDataNote.hidden = !(prefersSavingData() && state.intervalMinutes < CONFIG.SAVE_DATA_MIN_INTERVAL_MINUTES);
+}
+
+async function load() {
+  const stored = await retrieveMany(WATCHED_KEYS);
+  state = {
+    pausedUntil: stored[KEYS.PAUSED_UNTIL] || null,
+    intervalMinutes: stored[KEYS.INTERVAL_MINUTES] || CONFIG.DEFAULT_INTERVAL_MINUTES,
+    lastCrawlTime: stored[KEYS.LAST_CRAWL_TIME] || null,
+    stats: stored[KEYS.STATS],
+    activity: stored[KEYS.ACTIVITY] || [],
+  };
+  render();
+}
+
+for (const minutes of CONFIG.INTERVAL_CHOICES_MINUTES) {
+  elements.interval.append(new Option(formatMinutes(minutes), String(minutes)));
+}
+
+elements.interval.addEventListener('change', () => store(KEYS.INTERVAL_MINUTES, Number(elements.interval.value)));
+
+elements.pause.addEventListener('click', () => {
+  const now = Date.now();
+  const from = isPaused(state.pausedUntil, now) ? state.pausedUntil : now;
+  return store(KEYS.PAUSED_UNTIL, from + CONFIG.PAUSE_STEP_MS);
+});
+
+elements.resume.addEventListener('click', () => removeKeys([KEYS.PAUSED_UNTIL]));
+
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName === 'local' && WATCHED_KEYS.some(key => key in changes)) {
+    load();
   }
 });
 
-// Add a handler to the checkbox and store the preference in storage
-const queryToggle = document.querySelector('#crawl'); // Reusing the crawl toggle for queries
-const googleToggle = document.querySelector('#google');
+// Keeps the countdown ticking.
+setInterval(() => renderStatus(Date.now()), 1000);
 
-function getToggleHandler(toggle, key) {
-  return async (e) => {
-    const enabled = toggle.checked;
-    await store(key, enabled);
-    console.log("Stored value", key, enabled);
-  }
-}
-
-function initializeToggle(element, key) {
-  // If there is nothing in storage, default to true
-  retrieve(key).then(value => {
-    element.checked = value;      
-
-    // Wait 100 milliseconds then enable the animation
-    setTimeout(() => {
-      element.nextElementSibling.classList.add('initialized');
-    }, 100);
-  });
-}
-
-console.log("Initializing toggles");
-
-queryToggle.addEventListener('change', getToggleHandler(queryToggle, 'generate_dataset'));
-googleToggle.addEventListener('change', getToggleHandler(googleToggle, 'google'));
-
-initializeToggle(queryToggle, 'generate_dataset');
-initializeToggle(googleToggle, 'google');
+load();

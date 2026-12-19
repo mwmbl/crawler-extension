@@ -1,14 +1,13 @@
 import { runTick, ensureScheduled, TICK_ALARM } from "./scheduler.js";
+import { KEYS } from "./storage.js";
 
 // Listeners must be registered synchronously at the top level so the browser
 // can wake this service worker / event page to deliver them.
 chrome.runtime.onInstalled.addListener(() => {
-  console.log("Installed");
   runTick('installed');
 });
 
 chrome.runtime.onStartup.addListener(() => {
-  console.log("Startup");
   runTick('startup');
 });
 
@@ -18,10 +17,10 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   }
 });
 
-// React immediately when the user toggles the crawler on or off in the popup.
+// React straight away when the user pauses, resumes or changes the interval in the popup.
 chrome.storage.onChanged.addListener((changes, areaName) => {
-  if (areaName === 'local' && 'generate_dataset' in changes) {
-    runTick('toggled');
+  if (areaName === 'local' && (KEYS.PAUSED_UNTIL in changes || KEYS.INTERVAL_MINUTES in changes)) {
+    runTick('settings-changed');
   }
 });
 

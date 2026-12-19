@@ -7,8 +7,11 @@
   --primary-color: #185ADB;
   --gray-color: #EEEEEE;
   --light-color: #F8F8F8;
-  --good-color: #88db8f;
-  --bad-color: #db8888;
+  --good-color: #c9efcc;
+  --bad-color: #f2d0d0;
+  --muted-color: #555c66;
+  --active-color: #2e9e44;
+  --paused-color: #d99a1c;
 
   /* Fonts: */
   --regular-font: 'Inter', sans-serif;
