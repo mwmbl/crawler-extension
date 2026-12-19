@@ -12,7 +12,8 @@
   },
   "devDependencies": {
     "vite": "^2.7.2",
-    "vitest": "^0.0.139"
+    "vitest": "^0.0.139",
+    "web-ext": "^10.10.0"
   },
   "dependencies": {
     "linkedom": "^0.18.15"

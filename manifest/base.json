@@ -3,7 +3,7 @@
   "short_name": "__MSG_manifest_shortName__",
   "default_locale": "en",
   "description": "__MSG_manifest_description__",
-  "version": "0.8",
+  "version": "0.9",
   "icons": {
     "16": "./mwmbl16.png",
     "32": "./mwmbl32.png",

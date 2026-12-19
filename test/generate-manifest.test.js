@@ -25,6 +25,12 @@ describe('buildManifest', () => {
     expect(manifest.permissions).toEqual(['storage', 'alarms', 'https://*/']);
   });
 
+  test('firefox manifest keeps the AMO add-on id and is marked compatible with Firefox for Android', () => {
+    const settings = buildManifest('firefox').browser_specific_settings;
+    expect(settings.gecko.id).toBe('{53f57a68-a73e-4b31-ba0c-97cf722602ae}');
+    expect(settings.gecko_android).toEqual({ strict_min_version: '142.0' });
+  });
+
   test('chromium manifest uses manifest_version 3 with a single service worker and host_permissions', () => {
     const manifest = buildManifest('chromium');
     expect(manifest.manifest_version).toBe(3);

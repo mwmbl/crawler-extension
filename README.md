@@ -39,7 +39,11 @@ When you click the Mwmbl extension icon, you can get a view into what's happenin
 Installation
 ------------
 
-Currently only Firefox is supported for end users. Install from [Mozilla add-ons](https://addons.mozilla.org/en-GB/firefox/addon/mwmbl-web-crawler/).
+Currently only Firefox is supported for end users, on desktop and on Android (Firefox 142+). Install from [Mozilla add-ons](https://addons.mozilla.org/en-GB/firefox/addon/mwmbl-web-crawler/).
+
+On Android, crawling mostly happens while Firefox is open, because Android suspends
+background apps. Progress is saved, so the crawler continues where it left off.
+Chrome for Android doesn't support extensions.
 
 A Chromium/Manifest V3 build (for Chrome, Edge, Brave, and other Chromium-based browsers) is in progress (see [MV3_MIGRATION_PLAN.md](./MV3_MIGRATION_PLAN.md)); it builds (`npm run build:chromium`) and the background logic now runs in an MV3 service worker, but it hasn't been smoke-tested in Chrome yet, so it isn't yet ready for day-to-day use.
 
@@ -63,7 +67,13 @@ Releases are automated: every merge to `main` runs the tests, builds both flavor
 and publishes a GitHub Release (`vMAJOR.MINOR.PATCH`) with zipped Firefox and Chromium
 builds attached (see [.github/workflows/release.yml](./.github/workflows/release.yml)).
 The patch number auto-increments; to bump the major or minor version, change
-`version` in [manifest/base.json](./manifest/base.json) (e.g. `0.8` → `0.9`).
+`version` in [manifest/base.json](./manifest/base.json) (e.g. `0.9` → `0.10`).
+
+The same workflow lints the Firefox build with `web-ext lint` and submits it to
+addons.mozilla.org (listed channel, desktop + Android) along with a source-code zip
+for the AMO reviewers. Submission needs the `AMO_JWT_ISSUER` and `AMO_JWT_SECRET`
+repository secrets (create them under AMO > Tools > Manage API Keys); without them,
+the step is skipped.
 
 Both manifests are generated from shared fragments in [manifest/](./manifest)
 (`base.json` plus a `firefox.json` or `chromium.json` overlay) so the two browser
@@ -75,3 +85,12 @@ builds stay in sync instead of drifting apart. Install by switching to Firefox:
 - Browse to the `dist/firefox` directory and double-click on `manifest.json`
 
 To see the logs, click on the Inspect button, and the usual developer tools window pops up. You can click on Console to see console logs, Storage > Extension Storage to see what's in local storage, etc.
+
+To test on Firefox for Android, enable USB debugging on the phone and "Remote debugging
+via USB" in Firefox Nightly's settings, then run:
+
+```
+npx web-ext run -t firefox-android --adb-device <device-id> --firefox-apk org.mozilla.fenix -s dist/firefox
+```
+
+(`adb devices` lists device IDs.)
