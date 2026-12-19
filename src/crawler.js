@@ -7,7 +7,7 @@ import { CONFIG } from "./config.js";
 import { search } from "./search.js";
 import { addSuggestions, fetchSuggestions, pickRandom, pickSuggestQuery, takeQuery } from "./queries.js";
 import { KEYS, getUserId, retrieveMany, store, storeMany } from "./storage.js";
-import { currentStats, getDateString, recordSearchInStats, recordUploadInStats } from "./stats.js";
+import { currentStats, getDateString, recordRequestsInStats, recordSearchInStats, recordUploadInStats } from "./stats.js";
 
 /**
  * How long to wait before retrying after `failures` consecutive failed uploads.
@@ -88,17 +88,18 @@ export async function crawl() {
     });
 
     console.log(`Searching for "${query}"`);
-    const { resultSet, error } = await search(query);
+    const { resultSet, error, requests, blocked } = await search(query);
+    // Re-read: the popup doesn't write these, but a long search shouldn't clobber anything.
+    const latest = await retrieveMany([KEYS.PENDING_SEARCHES, KEYS.STATS]);
+    const requestStats = recordRequestsInStats(latest[KEYS.STATS] || stored[KEYS.STATS], { requests, blocked });
     if (!resultSet) {
-        // Nothing to record (unreachable, or only anti-bot checks). Keep the query for later.
-        await store(KEYS.QUERY_POOL, [...pool, query]);
+        // No search to record (unreachable, or only anti-bot checks). Keep the query for later.
+        await storeMany({ [KEYS.QUERY_POOL]: [...pool, query], [KEYS.STATS]: requestStats });
         await logActivity({ kind: 'search', ok: false, query, error });
         return;
     }
 
-    // Re-read: the popup doesn't write these, but a long search shouldn't clobber anything.
-    const latest = await retrieveMany([KEYS.PENDING_SEARCHES, KEYS.STATS]);
-    const stats = recordSearchInStats(latest[KEYS.STATS] || stored[KEYS.STATS], resultSet);
+    const stats = recordSearchInStats(requestStats, resultSet);
     const record = { ...resultSet, searchIndex: stats.total.searches };
     await storeMany({
         [KEYS.PENDING_SEARCHES]: appendCapped(latest[KEYS.PENDING_SEARCHES], [record], CONFIG.MAX_PENDING_SEARCHES),
