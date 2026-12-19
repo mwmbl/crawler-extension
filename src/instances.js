@@ -90,3 +90,11 @@ export function recordInstanceOutcome(health, url, success, now, config = CONFIG
     updated[url] = { failures, cooldownUntil: now + cooldown };
     return updated;
 }
+
+/**
+ * Updated health map after an instance answered with an anti-bot check. That
+ * won't clear up by itself soon, so the instance is left alone for much longer.
+ */
+export function recordInstanceBlocked(health, url, now, config = CONFIG) {
+    return { ...health, [url]: { failures: (health[url]?.failures || 0) + 1, blocked: true, cooldownUntil: now + config.INSTANCE_BLOCKED_COOLDOWN_MS } };
+}

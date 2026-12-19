@@ -3,8 +3,8 @@
  */
 
 import { CONFIG } from "./config.js";
-import { parseSearchResults } from "./searxng-parser.js";
-import { FALLBACK_INSTANCES, pickEngine, pickInstance, recordInstanceOutcome, selectInstances } from "./instances.js";
+import { detectBotWall, isSearxngResultsPage, parseSearchResults } from "./searxng-parser.js";
+import { FALLBACK_INSTANCES, pickEngine, pickInstance, recordInstanceBlocked, recordInstanceOutcome, selectInstances } from "./instances.js";
 import { KEYS, retrieve, store } from "./storage.js";
 
 /**
@@ -46,6 +46,10 @@ export async function getInstances(now = Date.now()) {
 // Anything else (network errors, timeouts) may just be the user's own connection.
 class InstanceError extends Error {}
 
+// An anti-bot check answered instead of SearXNG. That says nothing about the
+// query or engine, so it isn't recorded as a search, but the instance is benched.
+class BlockedError extends Error {}
+
 async function fetchResults(instanceUrl, engine, query) {
     const searchUrl = new URL('search', instanceUrl);
     searchUrl.searchParams.set('q', query);
@@ -60,34 +64,48 @@ async function fetchResults(instanceUrl, engine, query) {
         credentials: 'omit',
         signal: AbortSignal.timeout(CONFIG.SEARCH_TIMEOUT_MS),
     });
+    const pageUrl = response.url || searchUrl.toString();
+    const html = await response.text().catch(() => '');
+
+    const wall = detectBotWall({ html, status: response.status, url: pageUrl });
+    if (wall) {
+        throw new BlockedError(`Blocked by an anti-bot check (${wall})`);
+    }
     if (!response.ok) {
         throw new InstanceError(response.status === 429 ? 'Rate limited (HTTP 429)' : `HTTP ${response.status}`);
     }
 
-    const html = await response.text();
-    const results = parseSearchResults(html, response.url || searchUrl.toString());
+    const results = parseSearchResults(html, pageUrl);
     if (results.length === 0) {
-        // SearXNG answers 200 with no results when the engine failed or a bot check blocked us.
+        if (!isSearxngResultsPage(html)) {
+            // e.g. a decoy page of generated text that some instances serve to bots.
+            throw new BlockedError('Blocked: got a page that isn\'t search results');
+        }
+        // SearXNG answers 200 with no results when the engine failed.
         throw new InstanceError('No results');
     }
     return results.map(({ title, url, extract, timestamp }) => ({ title, url, extract, timestamp }));
 }
 
 /**
- * Search for a query, trying up to SEARCH_ATTEMPTS_PER_CRAWL different
- * instances. Resolves to a result set in the backend's format (`success` says
- * whether it has results), or null if no instance could be reached at all, in
- * which case there's nothing worth recording.
+ * Search for a query on up to SEARCH_ATTEMPTS_PER_CRAWL different instances,
+ * skipping past instances that answer with an anti-bot check. Resolves to
+ * `{ resultSet, error }`: a result set in the backend's format (`success` says
+ * whether it has results), or a null resultSet and the reason when nothing
+ * worth recording happened, e.g. no instance could be reached.
  */
 export async function search(query) {
     const instances = await getInstances();
     let health = await retrieve(KEYS.INSTANCE_HEALTH) || {};
     const tried = [];
+    let attempts = 0;
     let resultSet = null;
+    let lastError = null;
 
-    for (let attempt = 0; attempt < CONFIG.SEARCH_ATTEMPTS_PER_CRAWL; attempt++) {
+    while (attempts < CONFIG.SEARCH_ATTEMPTS_PER_CRAWL && tried.length < CONFIG.SEARCH_MAX_INSTANCES_PER_CRAWL) {
         const instance = pickInstance(instances, health, Date.now(), Math.random, tried);
         if (!instance) {
+            lastError ??= 'Every search server is resting after recent failures';
             break;
         }
         tried.push(instance.url);
@@ -101,15 +119,23 @@ export async function search(query) {
             break;
         } catch (error) {
             console.warn(`Search for "${query}" via ${engine} on ${instance.url} failed:`, error.message);
+            if (error instanceof BlockedError) {
+                health = recordInstanceBlocked(health, instance.url, Date.now());
+                lastError = `${error.message} on ${new URL(instance.url).host}`;
+                continue;
+            }
+            attempts++;
             if (error instanceof InstanceError) {
                 health = recordInstanceOutcome(health, instance.url, false, Date.now());
                 resultSet = buildResultSet(query, instance.url, engine, startTime, [], error.message);
+            } else {
+                lastError = 'No search server reachable right now';
             }
         }
     }
 
     await store(KEYS.INSTANCE_HEALTH, health);
-    return resultSet;
+    return { resultSet, error: resultSet ? null : lastError || 'No search server reachable right now' };
 }
 
 function buildResultSet(query, instance, engine, startTime, results, error) {

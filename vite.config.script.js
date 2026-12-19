@@ -38,6 +38,9 @@ export default defineConfig(() => ({
       },
       output: {
         entryFileNames: 'assets/[name].js',
+        // Wrap in an IIFE so bundled top-level declarations (e.g. linkedom's
+        // `const window`) don't collide with globals in a classic script.
+        format: 'iife',
         // Vite 2 splits node_modules into a shared vendor chunk by default
         manualChunks: undefined,
       }

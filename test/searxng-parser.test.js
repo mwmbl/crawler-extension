@@ -1,5 +1,5 @@
 import { expect, test, describe } from 'vitest'
-import { parseSearchResults } from '../src/searxng-parser'
+import { detectBotWall, isSearxngResultsPage, parseSearchResults } from '../src/searxng-parser'
 
 const BASE = 'https://searx.example/search?q=test';
 
@@ -71,5 +71,28 @@ describe('parseSearchResults', () => {
   test('returns no results for pages without results', () => {
     expect(parseSearchResults(page('<div class="dialog-error">Too many requests</div>'), BASE)).toEqual([]);
     expect(parseSearchResults('', BASE)).toEqual([]);
+  });
+});
+
+describe('detectBotWall', () => {
+  test('recognises anti-bot challenge pages', () => {
+    const anubis = '<title>Making sure you&#39;re not a bot!</title><script id="anubis_challenge" type="application/json">{}</script>';
+    expect(detectBotWall({ html: anubis, status: 200 })).toBe('Anubis');
+    expect(detectBotWall({ html: anubis, status: 403 })).toBe('Anubis');
+    expect(detectBotWall({ html: 'Checking you are not a bot', status: 418 })).toBe('go-away');
+    expect(detectBotWall({ html: '<p>Captcha</p>', url: 'https://searx.example/portico?q=x&captcha_policy=abc' })).toBe('SearXNG captcha');
+    expect(detectBotWall({ html: 'Forbidden: browser verification required', status: 403 })).toBe('browser verification');
+  });
+
+  test('leaves ordinary SearXNG pages and errors alone', () => {
+    expect(detectBotWall({ html: page(article({ url: 'https://a.example/', title: 'A', content: 'a' })), url: BASE })).toBeNull();
+    expect(detectBotWall({ html: 'Too Many Requests', status: 429, url: BASE })).toBeNull();
+  });
+});
+
+describe('isSearxngResultsPage', () => {
+  test('tells an empty results page from a decoy page', () => {
+    expect(isSearxngResultsPage(page(''))).toBe(true);
+    expect(isSearxngResultsPage('<html><body><p>Astonished and rather sadly. Zoophagous.</p></body></html>')).toBe(false);
   });
 });

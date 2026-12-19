@@ -84,6 +84,9 @@ export const CONFIG = {
 
     // Searching
     SEARCH_ATTEMPTS_PER_CRAWL: 2,
+    // Instances behind an anti-bot check don't use up an attempt, but this caps
+    // how many instances one crawl may contact in total.
+    SEARCH_MAX_INSTANCES_PER_CRAWL: 5,
     SEARCH_TIMEOUT_MS: 15000,
     SUGGEST_TIMEOUT_MS: 10000,
     SEARCH_LANGUAGE: 'en',
@@ -92,6 +95,7 @@ export const CONFIG = {
     INSTANCE_MIN_SUCCESS_PERCENTAGE: 80,
     INSTANCE_COOLDOWN_BASE_MS: 30 * MINUTE_MS,
     INSTANCE_COOLDOWN_MAX_MS: 24 * HOUR_MS,
+    INSTANCE_BLOCKED_COOLDOWN_MS: 7 * 24 * HOUR_MS,
 
     // Uploading: small, frequent batches so short browser sessions still count.
     UPLOAD_BATCH_SIZE: 10,

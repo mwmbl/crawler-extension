@@ -88,11 +88,11 @@ export async function crawl() {
     });
 
     console.log(`Searching for "${query}"`);
-    const resultSet = await search(query);
+    const { resultSet, error } = await search(query);
     if (!resultSet) {
-        // Couldn't reach any instance: probably our connection. Keep the query for later.
+        // Nothing to record (unreachable, or only anti-bot checks). Keep the query for later.
         await store(KEYS.QUERY_POOL, [...pool, query]);
-        await logActivity({ kind: 'search', ok: false, query, error: 'No search server reachable right now' });
+        await logActivity({ kind: 'search', ok: false, query, error });
         return;
     }
 

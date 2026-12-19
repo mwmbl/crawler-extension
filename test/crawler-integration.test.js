@@ -87,6 +87,57 @@ describe('crawl and upload', () => {
     expect(storage[KEYS.INSTANCE_HEALTH]['https://searx.example/'].failures).toBe(1);
   });
 
+  test('an instance behind an anti-bot check is benched and the search moves on without using up an attempt', async () => {
+    const ANUBIS_PAGE = '<html><body><script id="anubis_challenge" type="application/json">{}</script></body></html>';
+    globalThis.fetch = async (url, options) => {
+      const u = String(url);
+      if (u.startsWith('https://searx.space/')) {
+        const entry = { http: { status_code: 200 }, timing: { search: { success_percentage: 100, working_engine_names: ['bing'] } } };
+        requests.push({ url: u, options });
+        return { ok: true, status: 200, url: u, json: async () => ({ instances: {
+          'https://walled.example/': entry, 'https://teapot.example/': entry, 'https://searx.example/': entry,
+        } }) };
+      }
+      if (u.startsWith('https://walled.example/')) {
+        requests.push({ url: u, options });
+        return { ok: true, status: 200, url: u, text: async () => ANUBIS_PAGE };
+      }
+      if (u.startsWith('https://teapot.example/')) {
+        requests.push({ url: u, options });
+        return { ok: false, status: 418, url: u, text: async () => 'Checking you are not a bot' };
+      }
+      return fakeFetch(url, options);
+    };
+
+    // Always pick the first available instance, so the walled ones are tried first.
+    const random = Math.random;
+    Math.random = () => 0;
+    try {
+      await crawl();
+    } finally {
+      Math.random = random;
+    }
+
+    const health = storage[KEYS.INSTANCE_HEALTH];
+    expect(health['https://walled.example/']).toMatchObject({ blocked: true });
+    expect(health['https://walled.example/'].cooldownUntil).toBeGreaterThan(Date.now() + 24 * 60 * 60 * 1000);
+    expect(health['https://teapot.example/']).toMatchObject({ blocked: true });
+    expect(storage[KEYS.PENDING_SEARCHES]).toHaveLength(1);
+    expect(storage[KEYS.PENDING_SEARCHES][0]).toMatchObject({ success: true, instance: 'https://searx.example/' });
+  });
+
+  test('when only anti-bot checks answer, nothing is recorded and the query is kept', async () => {
+    globalThis.fetch = async (url, options) => String(url).startsWith('https://searx.example/search')
+      ? { ok: false, status: 418, url: String(url), text: async () => 'Checking you are not a bot' }
+      : fakeFetch(url, options);
+
+    await crawl();
+
+    expect(storage[KEYS.PENDING_SEARCHES]).toBeUndefined();
+    expect(storage[KEYS.QUERY_POOL]).toHaveLength(2);
+    expect(storage[KEYS.ACTIVITY][0]).toMatchObject({ kind: 'search', ok: false, error: 'Blocked by an anti-bot check (go-away) on searx.example' });
+  });
+
   test('network errors are not blamed on the instance, and the query is kept for later', async () => {
     globalThis.fetch = async (url, options) => {
       if (String(url).startsWith('https://searx.example/search')) {
