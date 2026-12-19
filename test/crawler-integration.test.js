@@ -87,6 +87,35 @@ describe('crawl and upload', () => {
     expect(storage[KEYS.INSTANCE_HEALTH]['https://searx.example/'].failures).toBe(1);
   });
 
+  test('network errors are not blamed on the instance, and the query is kept for later', async () => {
+    globalThis.fetch = async (url, options) => {
+      if (String(url).startsWith('https://searx.example/search')) {
+        throw new TypeError('NetworkError when attempting to fetch resource.');
+      }
+      return fakeFetch(url, options);
+    };
+
+    await crawl();
+
+    expect(storage[KEYS.INSTANCE_HEALTH]).toEqual({});
+    expect(storage[KEYS.PENDING_SEARCHES]).toBeUndefined();
+    expect(storage[KEYS.QUERY_POOL]).toHaveLength(2);
+    expect(storage[KEYS.STATS]).toBeUndefined();
+  });
+
+  test('does nothing while the browser is offline', async () => {
+    const navigator = globalThis.navigator;
+    Object.defineProperty(globalThis, 'navigator', { value: { onLine: false }, configurable: true });
+    try {
+      await crawl();
+    } finally {
+      Object.defineProperty(globalThis, 'navigator', { value: navigator, configurable: true });
+    }
+
+    expect(requests).toEqual([]);
+    expect(storage[KEYS.LAST_CRAWL_TIME]).toBeGreaterThan(0);
+  });
+
   test('upload sends everything pending in the backend format, then clears it', async () => {
     await crawl();
     await crawl();

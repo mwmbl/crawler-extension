@@ -42,6 +42,10 @@ export async function getInstances(now = Date.now()) {
     }
 }
 
+// The instance answered, but not with results: a sign the instance is struggling.
+// Anything else (network errors, timeouts) may just be the user's own connection.
+class InstanceError extends Error {}
+
 async function fetchResults(instanceUrl, engine, query) {
     const searchUrl = new URL('search', instanceUrl);
     searchUrl.searchParams.set('q', query);
@@ -57,22 +61,23 @@ async function fetchResults(instanceUrl, engine, query) {
         signal: AbortSignal.timeout(CONFIG.SEARCH_TIMEOUT_MS),
     });
     if (!response.ok) {
-        throw new Error(response.status === 429 ? 'Rate limited (HTTP 429)' : `HTTP ${response.status}`);
+        throw new InstanceError(response.status === 429 ? 'Rate limited (HTTP 429)' : `HTTP ${response.status}`);
     }
 
     const html = await response.text();
     const results = parseSearchResults(html, response.url || searchUrl.toString());
     if (results.length === 0) {
         // SearXNG answers 200 with no results when the engine failed or a bot check blocked us.
-        throw new Error('No results');
+        throw new InstanceError('No results');
     }
     return results.map(({ title, url, extract, timestamp }) => ({ title, url, extract, timestamp }));
 }
 
 /**
  * Search for a query, trying up to SEARCH_ATTEMPTS_PER_CRAWL different
- * instances. Always resolves to a result set in the backend's format;
- * `success` says whether it has results.
+ * instances. Resolves to a result set in the backend's format (`success` says
+ * whether it has results), or null if no instance could be reached at all, in
+ * which case there's nothing worth recording.
  */
 export async function search(query) {
     const instances = await getInstances();
@@ -96,13 +101,15 @@ export async function search(query) {
             break;
         } catch (error) {
             console.warn(`Search for "${query}" via ${engine} on ${instance.url} failed:`, error.message);
-            health = recordInstanceOutcome(health, instance.url, false, Date.now());
-            resultSet = buildResultSet(query, instance.url, engine, startTime, [], error.message || String(error));
+            if (error instanceof InstanceError) {
+                health = recordInstanceOutcome(health, instance.url, false, Date.now());
+                resultSet = buildResultSet(query, instance.url, engine, startTime, [], error.message);
+            }
         }
     }
 
     await store(KEYS.INSTANCE_HEALTH, health);
-    return resultSet || buildResultSet(query, null, null, Date.now(), [], 'No search instance available right now');
+    return resultSet;
 }
 
 function buildResultSet(query, instance, engine, startTime, results, error) {

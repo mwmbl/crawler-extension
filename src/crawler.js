@@ -62,6 +62,10 @@ async function topUpQueryPool({ pool, terms, searchedQueries }) {
 export async function crawl() {
     // Recorded first, so a crawl that's interrupted isn't immediately retried in a loop.
     await store(KEYS.LAST_CRAWL_TIME, Date.now());
+    if (globalThis.navigator?.onLine === false) {
+        console.log('Offline, skipping this crawl');
+        return;
+    }
 
     const stored = await retrieveMany([
         KEYS.QUERY_POOL, KEYS.TERMS, KEYS.SEARCHED_QUERIES, KEYS.PENDING_SUGGESTIONS, KEYS.STATS,
@@ -87,6 +91,12 @@ export async function crawl() {
 
     console.log(`Searching for "${query}"`);
     const resultSet = await search(query);
+    if (!resultSet) {
+        // Couldn't reach any instance: probably our connection. Keep the query for later.
+        await store(KEYS.QUERY_POOL, [...pool, query]);
+        await logActivity({ kind: 'search', ok: false, query, error: 'No search server reachable right now' });
+        return;
+    }
 
     // Re-read: the popup doesn't write these, but a long search shouldn't clobber anything.
     const latest = await retrieveMany([KEYS.PENDING_SEARCHES, KEYS.STATS]);
