@@ -41,15 +41,27 @@ function readManifestFragment(name) {
 /**
  * Builds the merged manifest.json for the given target browser by combining
  * manifest/base.json with the target-specific overlay (manifest/<target>.json).
+ * If `version` is given (CI sets EXTENSION_VERSION for releases), it replaces
+ * the version from base.json.
  */
-function buildManifest(target) {
+function buildManifest(target, version = process.env.EXTENSION_VERSION) {
   if (!VALID_TARGETS.includes(target)) {
     throw new Error(`Unknown manifest target "${target}". Expected one of: ${VALID_TARGETS.join(', ')}`);
   }
 
   const base = readManifestFragment('base');
   const overlay = readManifestFragment(target);
-  return deepMerge(base, overlay);
+  const manifest = deepMerge(base, overlay);
+
+  if (version) {
+    // Both Chrome and Firefox require 1-4 dot-separated integers.
+    if (!/^\d+(\.\d+){0,3}$/.test(version)) {
+      throw new Error(`Invalid extension version "${version}". Expected 1-4 dot-separated integers.`);
+    }
+    manifest.version = version;
+  }
+
+  return manifest;
 }
 
 /**

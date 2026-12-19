@@ -59,6 +59,12 @@ This builds both browser flavors: `dist/firefox` (Manifest V2) and `dist/chromiu
 (Manifest V3 — work in progress, see [MV3_MIGRATION_PLAN.md](./MV3_MIGRATION_PLAN.md)).
 To build just one, use `npm run build:firefox` or `npm run build:chromium`.
 
+Releases are automated: every merge to `main` runs the tests, builds both flavors,
+and publishes a GitHub Release (`vMAJOR.MINOR.PATCH`) with zipped Firefox and Chromium
+builds attached (see [.github/workflows/release.yml](./.github/workflows/release.yml)).
+The patch number auto-increments; to bump the major or minor version, change
+`version` in [manifest/base.json](./manifest/base.json) (e.g. `0.8` → `0.9`).
+
 Both manifests are generated from shared fragments in [manifest/](./manifest)
 (`base.json` plus a `firefox.json` or `chromium.json` overlay) so the two browser
 builds stay in sync instead of drifting apart. Install by switching to Firefox:
