@@ -23,7 +23,64 @@ export const CONFIG = {
     QUERY_POOL_MAX: 500,
     TERMS_MAX: 500,
     SEARCHED_QUERIES_MAX: 2000,
-    DEFAULT_SEED_TERMS: ['wikipedia', 'github', 'stackoverflow', 'reddit', 'youtube', 'recipe', 'history', 'science', 'news', 'music'],
+    DEFAULT_SEED_TERMS: [
+        // Knowledge and Encyclopedias
+        "wikipedia", "britannica", "encyclopedia", "wikidata", "archive", "library",
+        "dictionary", "thesaurus", "openlibrary",
+
+        // Programming and Development
+        "github", "gitlab", "stackoverflow", "developer", "programming", "python",
+        "javascript", "rust", "golang", "linux", "opensource", "api documentation",
+        "software engineering", "pypi",
+
+        // Communities and Discussions
+        "reddit", "hacker news", "quora", "lobsters", "discussions", "forums",
+        "community", "blog comments",
+
+        // Science and Research
+        "arxiv", "pubmed", "research papers", "scientific journals", "astronomy",
+        "biology", "chemistry", "physics", "mathematics", "neuroscience",
+        "climate science", "nature", "science",
+
+        // News and Journalism
+        "news", "world news", "technology news", "investigative journalism",
+        "politics", "economics", "business news", "local news", "press releases",
+        "reuters", "associated press",
+
+        // Education
+        "courses", "tutorials", "lectures", "textbooks", "university",
+        "online learning", "educational resources", "academic resources",
+        "khan academy", "mit open courseware",
+
+        // Arts and Entertainment
+        "youtube", "movies", "literature", "poetry", "books", "blogs",
+        "art history", "photography", "video games", "animation", "podcasts",
+
+        // Everyday Knowledge
+        "recipes", "cooking", "gardening", "home improvement", "travel",
+        "geography", "history", "culture", "psychology", "personal finance",
+        "health education",
+
+        // Business and Industry
+        "startups", "entrepreneurship", "marketing", "accounting",
+        "supply chain", "manufacturing", "engineering", "real estate",
+        "market research",
+
+        // Technology
+        "artificial intelligence", "machine learning", "cybersecurity",
+        "cloud computing", "databases", "robotics", "electronics",
+        "networking", "data science", "computer vision",
+
+        // Public Information and Open Data
+        "open data", "government", "public records", "statistics",
+        "census", "environmental data", "patents", "standards",
+        "legal resources",
+
+        // Specialized Topics
+        "mythology", "linguistics", "philosophy", "architecture",
+        "anthropology", "archaeology", "marine biology", "paleontology",
+        "meteorology", "cartography"
+    ],
 
     // Searching
     SEARCH_ATTEMPTS_PER_CRAWL: 2,
