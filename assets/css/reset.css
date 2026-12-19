@@ -4,6 +4,8 @@
 */
 *, *::before, *::after {
   box-sizing: border-box;
+}
+html {
   font-family: var(--regular-font);
   color: var(--dark-color);
   font-size: var(--default-font-size);
@@ -11,10 +13,9 @@
 * {
   margin: 0;
 }
-/* Fixed size for the desktop popup; on Firefox for Android the popup opens full-screen. */
+/* Fixed width for the desktop popup; on Firefox for Android the popup opens full-screen. */
 html, body {
-  width: 400px;
-  height: 500px;
+  width: 380px;
 }
 @media (pointer: coarse) {
   html, body {
