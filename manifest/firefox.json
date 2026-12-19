@@ -9,5 +9,16 @@
     "default_title": "__MSG_manifest_actionTitle__",
     "default_popup": "./popup/index.html"
   },
-  "permissions": ["https://*/"]
+  "permissions": ["https://*/"],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "{53f57a68-a73e-4b31-ba0c-97cf722602ae}",
+      "data_collection_permissions": {
+        "required": ["searchTerms"]
+      }
+    },
+    "gecko_android": {
+      "strict_min_version": "142.0"
+    }
+  }
 }

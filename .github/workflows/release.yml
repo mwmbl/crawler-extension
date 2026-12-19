@@ -42,6 +42,9 @@ jobs:
           EXTENSION_VERSION: ${{ steps.version.outputs.version }}
         run: npm run build
 
+      - name: Lint Firefox build
+        run: npx web-ext lint --source-dir dist/firefox
+
       - name: Package
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -67,3 +70,37 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "v$VERSION" \
             --generate-notes
+
+      # AMO submission needs AMO_JWT_ISSUER / AMO_JWT_SECRET repo secrets
+      # (AMO > Tools > Manage API Keys). Without them it's skipped with a warning.
+      - name: Check AMO credentials
+        id: amo
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          if [ -n "$AMO_JWT_ISSUER" ] && [ -n "$AMO_JWT_SECRET" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::AMO_JWT_ISSUER/AMO_JWT_SECRET not set; skipping AMO submission"
+          fi
+
+      # Submits the Firefox build (desktop + Android) to addons.mozilla.org for review,
+      # with the source code, which AMO requires for bundled code.
+      - name: Submit to addons.mozilla.org
+        if: steps.amo.outputs.enabled == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          git archive --format=zip -o "mwmbl-crawler-source-$VERSION.zip" HEAD
+          npx web-ext sign \
+            --source-dir dist/firefox \
+            --artifacts-dir web-ext-artifacts \
+            --channel listed \
+            --upload-source-code "mwmbl-crawler-source-$VERSION.zip" \
+            --approval-timeout 0 \
+            --api-key "$AMO_JWT_ISSUER" \
+            --api-secret "$AMO_JWT_SECRET"

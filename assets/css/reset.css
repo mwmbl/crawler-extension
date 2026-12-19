@@ -11,10 +11,16 @@
 * {
   margin: 0;
 }
+/* Fixed size for the desktop popup; on Firefox for Android the popup opens full-screen. */
 html, body {
-  height: 100%;
   width: 400px;
   height: 500px;
+}
+@media (pointer: coarse) {
+  html, body {
+    width: 100%;
+    height: 100%;
+  }
 }
 body {
   line-height: 1.5;
