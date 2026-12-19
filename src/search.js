@@ -101,6 +101,9 @@ export async function search(query) {
     let attempts = 0;
     let resultSet = null;
     let lastError = null;
+    // Failures are only logged if no instance succeeds, to keep retries quiet.
+    const failures = [];
+    let succeeded = false;
 
     while (attempts < CONFIG.SEARCH_ATTEMPTS_PER_CRAWL && tried.length < CONFIG.SEARCH_MAX_INSTANCES_PER_CRAWL) {
         const instance = pickInstance(instances, health, Date.now(), Math.random, tried);
@@ -116,9 +119,11 @@ export async function search(query) {
             const results = await fetchResults(instance.url, engine, query);
             health = recordInstanceOutcome(health, instance.url, true, Date.now());
             resultSet = buildResultSet(query, instance.url, engine, startTime, results, null);
+            succeeded = true;
+            console.log(`Search for "${query}" via ${engine} on ${instance.url} succeeded, attempt ${tried.length}/${CONFIG.SEARCH_MAX_INSTANCES_PER_CRAWL}`);
             break;
         } catch (error) {
-            console.warn(`Search for "${query}" via ${engine} on ${instance.url} failed:`, error.message);
+            failures.push(`Search for "${query}" via ${engine} on ${instance.url} failed, attempt ${tried.length}/${CONFIG.SEARCH_MAX_INSTANCES_PER_CRAWL}: ${error.message}`);
             if (error instanceof BlockedError) {
                 health = recordInstanceBlocked(health, instance.url, Date.now());
                 lastError = `${error.message} on ${new URL(instance.url).host}`;
@@ -132,6 +137,10 @@ export async function search(query) {
                 lastError = 'No search server reachable right now';
             }
         }
+    }
+
+    if (!succeeded) {
+        failures.forEach(failure => console.warn(failure));
     }
 
     await store(KEYS.INSTANCE_HEALTH, health);

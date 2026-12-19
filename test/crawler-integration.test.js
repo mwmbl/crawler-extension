@@ -81,7 +81,17 @@ describe('crawl and upload', () => {
       ? { ok: false, status: 429, text: async () => 'Too Many Requests' }
       : fakeFetch(url, options);
 
-    await crawl();
+    const { warn } = console;
+    const warned = [];
+    console.warn = message => warned.push(message);
+    try {
+      await crawl();
+    } finally {
+      console.warn = warn;
+    }
+
+    // When every attempt fails, each failure is logged.
+    expect(warned).toEqual([expect.stringMatching(/on https:\/\/searx\.example\/ failed, attempt 1\/5: Rate limited \(HTTP 429\)$/)]);
 
     expect(storage[KEYS.PENDING_SEARCHES][0]).toMatchObject({ success: false, resultCount: 0, error_message: 'Rate limited (HTTP 429)' });
     expect(storage[KEYS.INSTANCE_HEALTH]['https://searx.example/'].failures).toBe(1);
@@ -111,12 +121,22 @@ describe('crawl and upload', () => {
 
     // Always pick the first available instance, so the walled ones are tried first.
     const random = Math.random;
+    const { log, warn } = console;
+    const logged = [];
+    const warned = [];
     Math.random = () => 0;
+    console.log = message => logged.push(message);
+    console.warn = message => warned.push(message);
     try {
       await crawl();
     } finally {
       Math.random = random;
+      Object.assign(console, { log, warn });
     }
+
+    // Failures before a success aren't logged, only which attempt succeeded.
+    expect(warned).toEqual([]);
+    expect(logged).toContainEqual(expect.stringMatching(/on https:\/\/searx\.example\/ succeeded, attempt 3\/5$/));
 
     const health = storage[KEYS.INSTANCE_HEALTH];
     expect(health['https://walled.example/']).toMatchObject({ blocked: true });
