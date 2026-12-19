@@ -4,6 +4,7 @@
  */
 
 import { CONFIG } from "./config.js";
+import { parseSearchResults } from "./searxng-parser.js";
 
 // Cache for instances to avoid fetching on every request
 let instancesCache = null;
@@ -39,14 +40,16 @@ async function fetchSearXNGInstances() {
         const data = await response.json();
         const instances = Object.keys(data.instances || {});
         
-        // Filter and get top 20 instances (they should be ordered by reliability)
+        // Filter and get top 20 instances (they should be ordered by reliability).
+        // HTTPS only: the extension's host permissions don't cover plain HTTP.
         const workingInstances = instances
             .filter(url => {
                 const instance = data.instances[url];
-                return instance && 
+                return url.startsWith('https://') &&
+                       instance && 
                        instance.http && 
                        instance.http.status_code === 200 &&
-                       !instance.network_type || instance.network_type === 'normal';
+                       (!instance.network_type || instance.network_type === 'normal');
             })
             .slice(0, 20);
         
@@ -82,67 +85,6 @@ async function getRandomInstance() {
     const instances = await fetchSearXNGInstances();
     const randomIndex = Math.floor(Math.random() * instances.length);
     return instances[randomIndex];
-}
-
-/**
- * Parse HTML search results from SearXNG
- * @param {string} html - HTML content from SearXNG
- * @returns {Array} Array of search results
- */
-function parseSearchResults(html) {
-    const results = [];
-    
-    try {
-        const parser = new DOMParser();
-        const doc = parser.parseFromString(html, "text/html");
-        
-        // SearXNG uses .result class for search results
-        const resultElements = doc.querySelectorAll('.result');
-        
-        for (const result of resultElements) {
-            try {
-                // Extract title
-                const titleElement = result.querySelector('h3 a, .result-title a, h3');
-                const title = titleElement ? titleElement.textContent.trim() : '';
-                
-                if (!title) continue;
-                
-                // Extract URL
-                const urlElement = result.querySelector('h3 a, .result-title a');
-                const url = urlElement ? urlElement.href : '';
-                
-                if (!url || url.includes('javascript:')) continue;
-                
-                // Extract content/snippet
-                const contentElement = result.querySelector('.result-content, .content, p');
-                const content = contentElement ? contentElement.textContent.trim() : '';
-                
-                // Look for thumbnail
-                let thumbnail = null;
-                const imgElement = result.querySelector('img[src]');
-                if (imgElement?.src && !imgElement.src.includes('data:image/gif')) {
-                    thumbnail = imgElement.src;
-                }
-                
-                results.push({
-                    title: title,
-                    url: url,
-                    extract: content,
-                    thumbnail: thumbnail,
-                    timestamp: Date.now()
-                });
-                
-            } catch (error) {
-                console.warn('Error parsing individual search result:', error);
-                continue;
-            }
-        }
-        
-    } catch (error) {
-        console.error('Error parsing search results HTML:', error);
-    }
-    
-    return results;
 }
 
 /**
@@ -188,7 +130,7 @@ export async function fetchSearchResults(query, start = 0) {
         }
         
         const html = await response.text();
-        const results = parseSearchResults(html);
+        const results = parseSearchResults(html, response.url || searchUrl.toString());
         
         console.log(`Successfully parsed ${results.length} SearXNG search results for "${query}"`);
         

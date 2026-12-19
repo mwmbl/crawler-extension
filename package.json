@@ -2,17 +2,19 @@
   "name": "mwmbl-crawler-extension",
   "version": "0.0.0",
   "scripts": {
-    "dev": "vite build --watch",
-    "build": "vite build && vite build --config vite.config.worker.js",
+    "dev": "npm run build:firefox && (TARGET=firefox vite build --watch & TARGET=firefox ENTRY=background vite build --config vite.config.script.js --watch & TARGET=firefox ENTRY=content vite build --config vite.config.script.js --watch & wait)",
+    "build": "npm run build:firefox && npm run build:chromium",
+    "build:firefox": "TARGET=firefox vite build && TARGET=firefox ENTRY=background vite build --config vite.config.script.js && TARGET=firefox ENTRY=content vite build --config vite.config.script.js",
+    "build:chromium": "TARGET=chromium vite build && TARGET=chromium ENTRY=background vite build --config vite.config.script.js && TARGET=chromium ENTRY=content vite build --config vite.config.script.js",
     "preview": "vite preview",
     "test": "vitest",
     "coverage": "vitest --coverage"
   },
   "devDependencies": {
     "vite": "^2.7.2",
-    "vitest": "^0.0.139",
-    "jsdom": "^19.0.0"
+    "vitest": "^0.0.139"
   },
   "dependencies": {
+    "linkedom": "^0.18.15"
   }
 }

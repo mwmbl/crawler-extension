@@ -39,7 +39,9 @@ When you click the Mwmbl extension icon, you can get a view into what's happenin
 Installation
 ------------
 
-Currently only Firefox is supported. Install from [Mozilla add-ons](https://addons.mozilla.org/en-GB/firefox/addon/mwmbl-web-crawler/).
+Currently only Firefox is supported for end users. Install from [Mozilla add-ons](https://addons.mozilla.org/en-GB/firefox/addon/mwmbl-web-crawler/).
+
+A Chromium/Manifest V3 build (for Chrome, Edge, Brave, and other Chromium-based browsers) is in progress (see [MV3_MIGRATION_PLAN.md](./MV3_MIGRATION_PLAN.md)); it builds (`npm run build:chromium`) and the background logic now runs in an MV3 service worker, but it hasn't been smoke-tested in Chrome yet, so it isn't yet ready for day-to-day use.
 
 
 
@@ -53,11 +55,17 @@ npm install
 npm run build
 ```
 
-The extension will be created in the `dist` folder. Then install by switching to Firefox:
+This builds both browser flavors: `dist/firefox` (Manifest V2) and `dist/chromium`
+(Manifest V3 — work in progress, see [MV3_MIGRATION_PLAN.md](./MV3_MIGRATION_PLAN.md)).
+To build just one, use `npm run build:firefox` or `npm run build:chromium`.
+
+Both manifests are generated from shared fragments in [manifest/](./manifest)
+(`base.json` plus a `firefox.json` or `chromium.json` overlay) so the two browser
+builds stay in sync instead of drifting apart. Install by switching to Firefox:
 
 - Browse `about:debugging`
 - Select "This Firefox" from the left menu 
 - Click "Load Temporary Add-on"
-- Browse to the `dist` directory and double-click on `manifest.json`
+- Browse to the `dist/firefox` directory and double-click on `manifest.json`
 
 To see the logs, click on the Inspect button, and the usual developer tools window pops up. You can click on Console to see console logs, Storage > Extension Storage to see what's in local storage, etc.

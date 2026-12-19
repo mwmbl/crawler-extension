@@ -7,6 +7,9 @@
 const SEED_TERMS = new Set(['wikipedia']);
 const NUM_QUERIES = 10; // Reduced for testing
 const GOOGLE_SUGGEST_ENDPOINT = 'https://suggestqueries.google.com/complete/search';
+const SUGGEST_TIMEOUT_MS = 10000;
+// Consecutive random picks that only hit already-done queries before we treat the term pool as exhausted
+const MAX_REPEATED_PICKS = 100;
 
 /**
  * Extract random sample of terms from dataset suggestions
@@ -63,6 +66,37 @@ class QueryGenerator {
         this.terms = new Set(seedTerms);
         this.random = Math.random; // Simple random for now
         this.progressCallback = progressCallback;
+        this.repeatedPicks = 0;
+    }
+
+    /**
+     * Serializable snapshot of generation progress, so it can be persisted and resumed
+     */
+    toState() {
+        return {
+            seedTerms: Array.from(this.seedTerms),
+            numQueries: this.numQueries,
+            dataset: this.dataset,
+            doneQueries: Array.from(this.doneQueries),
+            terms: Array.from(this.terms),
+            repeatedPicks: this.repeatedPicks
+        };
+    }
+
+    /**
+     * Recreate a generator from a toState() snapshot
+     */
+    static fromState(state, progressCallback = null) {
+        const generator = new QueryGenerator(state.seedTerms, state.numQueries, progressCallback);
+        generator.dataset = state.dataset;
+        generator.doneQueries = new Set(state.doneQueries);
+        generator.terms = new Set(state.terms);
+        generator.repeatedPicks = state.repeatedPicks || 0;
+        return generator;
+    }
+
+    isComplete() {
+        return this.doneQueries.size >= this.numQueries || this.repeatedPicks >= MAX_REPEATED_PICKS;
     }
 
     /**
@@ -78,7 +112,8 @@ class QueryGenerator {
                 mode: 'cors',
                 headers: {
                     'Accept-Language': 'en-GB,en;q=0.9'
-                }
+                },
+                signal: AbortSignal.timeout(SUGGEST_TIMEOUT_MS)
             });
             
             if (!response.ok) {
@@ -128,85 +163,99 @@ class QueryGenerator {
     }
 
     /**
+     * Process a single query: pick a random term, fetch its suggestions and add
+     * them to the dataset. Picks that hit an already-processed query are no-ops.
+     */
+    async step() {
+        // Choose random term and query type
+        const term = this.chooseRandom(Array.from(this.terms));
+        const queryType = this.chooseRandom([this.fullTerm, this.firstTwoCharacters]);
+        const query = queryType.call(this, term);
+
+        // Skip if already done
+        if (this.doneQueries.has(query)) {
+            this.repeatedPicks++;
+            return;
+        }
+        this.repeatedPicks = 0;
+
+        console.log(`\nProcessing query ${this.doneQueries.size + 1}/${this.numQueries}: "${query}"`);
+
+        try {
+            const suggestions = await this.retrieveSuggestions(query);
+
+            // Add to dataset
+            for (const suggestion of suggestions) {
+                this.dataset.push({
+                    query: query,
+                    suggestion: suggestion,
+                    source_term: term,
+                    timestamp: Date.now()
+                });
+            }
+
+            // Mark as done
+            this.doneQueries.add(query);
+
+            // Add suggestion words to terms for future queries
+            for (const suggestion of suggestions) {
+                const words = suggestion.toLowerCase().split(/\s+/);
+                for (const word of words) {
+                    if (word.length > 1) {
+                        this.terms.add(word);
+                    }
+                }
+            }
+
+            console.log(`Added ${suggestions.length} suggestions. Total terms: ${this.terms.size}`);
+
+            // Call progress callback if provided
+            if (this.progressCallback) {
+                await this.progressCallback({
+                    query: query,
+                    suggestions: suggestions,
+                    current: this.doneQueries.size,
+                    total: this.numQueries,
+                    totalTerms: this.terms.size,
+                    totalDatasetEntries: this.dataset.length,
+                    sourceTerm: term
+                });
+            }
+
+            // Small delay to be respectful to Google's servers
+            await this.delay(100);
+
+        } catch (error) {
+            console.error(`Error processing query "${query}":`, error);
+
+            // Call progress callback for errors too
+            if (this.progressCallback) {
+                await this.progressCallback({
+                    query: query,
+                    suggestions: [],
+                    current: this.doneQueries.size,
+                    total: this.numQueries,
+                    totalTerms: this.terms.size,
+                    totalDatasetEntries: this.dataset.length,
+                    sourceTerm: term,
+                    error: error
+                });
+            }
+            throw error;
+        }
+    }
+
+    /**
      * Create the dataset by iteratively expanding queries
      */
     async createDataset() {
         console.log(`Starting dataset creation with ${this.terms.size} seed terms`);
         console.log('Seed terms:', Array.from(this.terms));
-        
-        while (this.doneQueries.size < this.numQueries) {
-            // Choose random term and query type
-            const term = this.chooseRandom(Array.from(this.terms));
-            const queryType = this.chooseRandom([this.fullTerm, this.firstTwoCharacters]);
-            const query = queryType.call(this, term);
 
-            // Skip if already done
-            if (this.doneQueries.has(query)) {
-                continue;
-            }
-
-            console.log(`\nProcessing query ${this.doneQueries.size + 1}/${this.numQueries}: "${query}"`);
-
+        while (!this.isComplete()) {
             try {
-                const suggestions = await this.retrieveSuggestions(query);
-                
-                // Add to dataset
-                for (const suggestion of suggestions) {
-                    this.dataset.push({
-                        query: query,
-                        suggestion: suggestion,
-                        source_term: term,
-                        timestamp: Date.now()
-                    });
-                }
-
-                // Mark as done
-                this.doneQueries.add(query);
-
-                // Add suggestion words to terms for future queries
-                for (const suggestion of suggestions) {
-                    const words = suggestion.toLowerCase().split(/\s+/);
-                    for (const word of words) {
-                        if (word.length > 1) {
-                            this.terms.add(word);
-                        }
-                    }
-                }
-
-                console.log(`Added ${suggestions.length} suggestions. Total terms: ${this.terms.size}`);
-
-                // Call progress callback if provided
-                if (this.progressCallback) {
-                    this.progressCallback({
-                        query: query,
-                        suggestions: suggestions,
-                        current: this.doneQueries.size,
-                        total: this.numQueries,
-                        totalTerms: this.terms.size,
-                        totalDatasetEntries: this.dataset.length,
-                        sourceTerm: term
-                    });
-                }
-
-                // Small delay to be respectful to Google's servers
-                await this.delay(100);
-
+                await this.step();
             } catch (error) {
-                console.error(`Error processing query "${query}":`, error);
-                
-                // Call progress callback for errors too
-                if (this.progressCallback) {
-                    this.progressCallback({
-                        query: query,
-                        suggestions: [],
-                        current: this.doneQueries.size,
-                        total: this.numQueries,
-                        totalTerms: this.terms.size,
-                        totalDatasetEntries: this.dataset.length,
-                        sourceTerm: term,
-                        error: error
-                    });
-                }
                 break;
             }
         }

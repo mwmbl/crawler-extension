@@ -1,31 +1,28 @@
+import { runTick, ensureScheduled, TICK_ALARM } from "./scheduler.js";
 
-
-
+// Listeners must be registered synchronously at the top level so the browser
+// can wake this service worker / event page to deliver them.
 chrome.runtime.onInstalled.addListener(() => {
   console.log("Installed");
-  run();
+  runTick('installed');
 });
-
 
 chrome.runtime.onStartup.addListener(() => {
   console.log("Startup");
-  run();
+  runTick('startup');
 });
 
-
-// TODO: this isn't being fired when the extension is enabled
-chrome.management.onEnabled.addListener(() => {
-  console.log("Enabled");
-  run();
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === TICK_ALARM) {
+    runTick('alarm');
+  }
 });
 
-let worker = null;
-function run() {
-  // Create the worker if it's null
-    if (!worker) {
-      console.log("Starting worker");
-      worker = new Worker('worker.js');
-    }
-    worker.postMessage({type: 'start'});
-}
+// React immediately when the user toggles the crawler on or off in the popup.
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName === 'local' && 'generate_dataset' in changes) {
+    runTick('toggled');
+  }
+});
 
+ensureScheduled();

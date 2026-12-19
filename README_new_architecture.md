@@ -26,10 +26,13 @@ Central configuration file containing all configurable parameters:
 - Timeout and retry settings
 
 #### 2. `src/scheduler.js`
-Main orchestrator that manages the daily workflow:
-- `DailyScheduler` class handles the entire daily cycle
-- Manages state transitions between dataset generation, searching, and data transmission
-- Provides progress callbacks for UI updates
+Main orchestrator that manages the daily workflow, driven by `chrome.alarms` so it
+works in an MV3 service worker / Firefox event page that can be unloaded at any time:
+- `decideNextAction(state, now)` is a pure function that picks the single next step
+  (new day, send unsent data, generate dataset, search, send quota, or wait until a time)
+- `runTick()` loads state from storage, performs actions until it has to wait, then
+  schedules the `crawler-tick` alarm for when the next step is due
+- Query dataset generation persists its progress after every query and resumes after eviction
 
 #### 3. `src/data-manager.js`
 Handles all data storage and retrieval operations:
@@ -54,11 +57,9 @@ Backend communication with robust error handling:
 
 ### Updated Components
 
-#### 6. `src/worker.js`
-Updated to use the new `DailyScheduler` instead of continuous generation:
-- `DailyCrawlerManager` replaces `QueryDatasetGenerator`
-- Handles progress updates for both query generation and search phases
-- Maintains compatibility with existing popup UI
+#### 6. `src/background.js` and `src/messaging.js`
+- `background.js` registers the install/startup/alarm/storage listeners that trigger scheduler ticks
+- `messaging.js` sends progress messages to the popup and keeps the `event_history` it displays
 
 #### 7. `src/popup/popup.js`
 Enhanced to display both query generation and search progress:
@@ -160,9 +161,11 @@ The extension uses the following Chrome storage keys:
     "search_count": 5,                      // Current search count
     "daily_complete": false,                // Whether day is finished
     "last_search_time": 1704672000000,      // Last search timestamp
+    "query_generation_state": {...},        // In-progress dataset generation (resumable)
     
     // Unsent data handling
     "unsent_data": {...},                   // Data pending transmission
+    "unsent_last_attempt": 1704672000000,   // Last failed send, to space out retries
     
     // Configuration (existing)
     "generate_dataset": true,               // Enable/disable extension
@@ -297,5 +300,6 @@ Or selectively:
 ```javascript
 chrome.storage.local.remove([
     'current_date', 'daily_query_dataset', 'completed_searches', 
-    'search_count', 'daily_complete', 'last_search_time', 'unsent_data'
+    'search_count', 'daily_complete', 'last_search_time', 'unsent_data',
+    'unsent_last_attempt', 'query_generation_state'
 ]);
