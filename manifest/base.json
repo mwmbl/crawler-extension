@@ -10,11 +10,8 @@
     "48": "./mwmbl48.png",
     "128": "./mwmbl128.png"
   },
-  "content_scripts": [
-    {
-      "matches": ["https://*.mwmbl.org/?q=*", "http://localhost/?q=*"],
-      "js": ["./assets/content.js"]
-    }
-  ],
-  "permissions": ["storage", "alarms"]
+  "permissions": [
+    "storage",
+    "alarms"
+  ]
 }

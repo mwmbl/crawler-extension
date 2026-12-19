@@ -1,12 +1,12 @@
 import { defineConfig } from 'vite'
 import { r, isDev, target } from './scripts/utils';
 
-// Builds a single extension script (ENTRY env var: 'background' or 'content')
-// as one self-contained file. Content scripts and Firefox's MV2 background
-// scripts are classic scripts and can't `import` shared chunks, so each entry
-// gets its own build with all dependencies inlined.
+// Builds a single extension script (ENTRY env var, currently only 'background')
+// as one self-contained file. Firefox's MV2 background scripts are classic
+// scripts and can't `import` shared chunks, so each entry gets its own build
+// with all dependencies inlined.
 const entry = process.env.ENTRY;
-const VALID_ENTRIES = ['background', 'content'];
+const VALID_ENTRIES = ['background'];
 if (!VALID_ENTRIES.includes(entry)) {
   throw new Error(`Unknown script ENTRY "${entry}". Expected one of: ${VALID_ENTRIES.join(', ')}`);
 }
