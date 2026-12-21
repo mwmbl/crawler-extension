@@ -47,12 +47,17 @@ jobs:
         if: matrix.browser != 'firefox'
         run: node scripts/browser-tests/install.js ${{ matrix.browser }}
 
+      # Opera reads the GNOME desktop background at startup and crashes if its
+      # settings schema is missing. Installing Opera's package pulls it in;
+      # unpacking it, as the installer does, doesn't.
+      - name: Install Opera's dependencies
+        if: matrix.browser == 'opera'
+        run: sudo apt-get update && sudo apt-get install -y gsettings-desktop-schemas
+
       - name: Test ${{ matrix.browser }}
         env:
           RESULTS_DIR: test-results/${{ matrix.browser }}
-          # Opera times out at launch on the runner; show its output while that's investigated.
-          DUMPIO: ${{ matrix.browser == 'opera' && '--dumpio' || '' }}
-        run: node scripts/browser-tests/run.js ${{ matrix.browser }} $DUMPIO
+        run: node scripts/browser-tests/run.js ${{ matrix.browser }}
 
       - uses: actions/upload-artifact@v4
         if: always()
