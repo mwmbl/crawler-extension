@@ -8,6 +8,7 @@
 //   npm run test:browsers -- firefox brave   just these
 //   npm run test:browsers -- --headful       show the browser windows
 //   npm run test:browsers -- --jobs=4        test up to 4 browsers at once (default 1)
+//   npm run test:browsers -- --dumpio        show the browsers' own output (to debug launch failures)
 //   npm run test:browsers -- --list          which browsers were found
 //
 // Results go to test-results/browsers.json and test-results/browsers.md.
@@ -58,7 +59,7 @@ function parseArgs(argv) {
   const jobsFlag = [...flags].find(flag => flag.startsWith('--jobs='));
   const jobs = jobsFlag ? Number(jobsFlag.slice('--jobs='.length)) : 1;
   if (!Number.isInteger(jobs) || jobs < 1) throw new Error(`Bad ${jobsFlag}`);
-  return { ids, headless: !flags.has('--headful'), list: flags.has('--list'), jobs };
+  return { ids, headless: !flags.has('--headful'), list: flags.has('--list'), dumpio: flags.has('--dumpio'), jobs };
 }
 
 function testBuildDir(engine) {
@@ -190,7 +191,7 @@ const isUpload = (req) => req.method === 'POST' && req.path === '/dataset';
  * Runs the checks against one browser. Each check gets a result; once one
  * fails, the ones after it (which depend on it) are skipped.
  */
-async function testBrowser(spec, executablePath, { headless }) {
+async function testBrowser(spec, executablePath, { headless, dumpio }) {
   const report = { id: spec.id, name: spec.name, engine: spec.engine, executablePath, version: null, checks: [], warnings: [] };
   // Each browser gets its own mock server, so browsers can be tested at once.
   const mock = createMockServer('http://127.0.0.1:0');
@@ -229,7 +230,7 @@ async function testBrowser(spec, executablePath, { headless }) {
     await check('launches', async () => {
       const options = launchOptions(spec.engine, executablePath, userDataDir, headless);
       options.args = [...(options.args || []), ...(spec.extraArgs || []), ...(installerFor(spec)?.extraArgs || [])];
-      browser = await puppeteer.launch(options);
+      browser = await puppeteer.launch({ ...options, dumpio });
       report.engineVersion = await browser.version();
       report.version = productVersion(spec, executablePath) || report.engineVersion;
       return report.version === report.engineVersion ? report.version : `${report.version}, ${report.engineVersion}`;
@@ -326,7 +327,7 @@ async function testBrowser(spec, executablePath, { headless }) {
 }
 
 async function main() {
-  const { ids, headless, list, jobs } = parseArgs(process.argv.slice(2));
+  const { ids, headless, list, dumpio, jobs } = parseArgs(process.argv.slice(2));
   const wanted = ids.length > 0 ? BROWSERS.filter(b => ids.includes(b.id)) : BROWSERS;
 
   const found = [];
@@ -353,7 +354,7 @@ async function main() {
   await Promise.all(Array.from({ length: Math.min(jobs, queue.length) }, async () => {
     while (queue.length > 0) {
       const spec = queue.shift();
-      reports.push(await testBrowser(spec, spec.executablePath, { headless }));
+      reports.push(await testBrowser(spec, spec.executablePath, { headless, dumpio }));
     }
   }));
   reports.sort((a, b) => a.name.localeCompare(b.name));

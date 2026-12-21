@@ -50,7 +50,9 @@ jobs:
       - name: Test ${{ matrix.browser }}
         env:
           RESULTS_DIR: test-results/${{ matrix.browser }}
-        run: node scripts/browser-tests/run.js ${{ matrix.browser }}
+          # Opera times out at launch on the runner; show its output while that's investigated.
+          DUMPIO: ${{ matrix.browser == 'opera' && '--dumpio' || '' }}
+        run: node scripts/browser-tests/run.js ${{ matrix.browser }} $DUMPIO
 
       - uses: actions/upload-artifact@v4
         if: always()
