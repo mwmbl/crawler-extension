@@ -1,6 +1,8 @@
 # An open source web crawler for the Mwmbl non-profit search engine - Firefox extension
 
-This is part of the [Mwmbl](https://mwmbl.org) non-profit search engine project: a distributed crawler where the clients run in volunteer's browsers. This repo is for the Firefox extension, see also the [server](https://github.com/mwmbl/mwmbl), which is implemented in Python.
+This is part of the [Mwmbl](https://mwmbl.org) non-profit search engine project: a distributed crawler where the clients run in volunteer's browsers.
+
+This repo is for the Firefox extension, which is complementary to the crawler; it collects SERPs (search engine ranking pages) and uses their rankings to improve Mwmbl's ranking algorithms.
 
 Why?
 ----
@@ -10,7 +12,7 @@ Our goal is to eventually build a search engine that can compete with commercial
 Screenshot
 ----------
 
-![mwmbl-crawler-extension](https://user-images.githubusercontent.com/1283077/173198684-99886fa6-ed70-4df6-aa93-a09c58786b84.png)
+![extension screenshot showing pages crawled today, all time, and recent search terms and their statuses](screenshot.png)
 
 
 What it does
@@ -25,6 +27,8 @@ Instead, once a minute (you can make it less often), it searches for one popular
 - **Results** are sent to Mwmbl in small batches (every 10 searches, or every 30 minutes), so short browser sessions still count. If sending fails, they're kept and sent later.
 
 It works in the background whenever your browser is open, and picks up where it left off after the browser is closed. You don't need an account or an API key. On a connection where the browser asks to save data, searches are at least 10 minutes apart.
+
+**Bandwidth guard:** all requests (searches, suggestions, the server list) share a budget of 4 per minute. Because many search servers answer with an anti-bot check, a crawl that finds nothing used to cost several wasted requests every minute; now the budget stops a crawl once it's used up (the query is kept for later), and after each crawl that finds nothing the wait doubles, up to 30 minutes, until a search works again. Results uploads are small and still go out when due. The limits are in [`src/config.js`](./src/config.js).
 
 The popup
 ---------
