@@ -6,6 +6,7 @@ import { CONFIG } from "./config.js";
 import { detectBotWall, isSearxngResultsPage, parseSearchResults } from "./searxng-parser.js";
 import { FALLBACK_INSTANCES, pickEngine, pickInstance, recordInstanceBlocked, recordInstanceOutcome, selectInstances } from "./instances.js";
 import { KEYS, retrieve, store } from "./storage.js";
+import { REQUEST_BUDGET_EXHAUSTED, takeRequest } from "./rate-limit.js";
 
 /**
  * The usable instances, refreshed from searx.space at most once a day.
@@ -14,6 +15,9 @@ export async function getInstances(now = Date.now()) {
     const cached = await retrieve(KEYS.INSTANCES);
     if (cached && now - cached.fetchedAt < CONFIG.INSTANCE_LIST_MAX_AGE_MS) {
         return cached.instances;
+    }
+    if (!await takeRequest()) {
+        return cached?.instances || FALLBACK_INSTANCES;
     }
 
     try {
@@ -104,11 +108,17 @@ export async function search(query) {
     // Failures are only logged if no instance succeeds, to keep retries quiet.
     const failures = [];
     let succeeded = false;
+    let throttled = false;
 
     while (attempts < CONFIG.SEARCH_ATTEMPTS_PER_CRAWL && tried.length < CONFIG.SEARCH_MAX_INSTANCES_PER_CRAWL) {
         const instance = pickInstance(instances, health, Date.now(), Math.random, tried);
         if (!instance) {
             lastError ??= 'Every search server is resting after recent failures';
+            break;
+        }
+        if (!await takeRequest()) {
+            throttled = true;
+            lastError ??= REQUEST_BUDGET_EXHAUSTED;
             break;
         }
         tried.push(instance.url);
@@ -144,7 +154,7 @@ export async function search(query) {
     }
 
     await store(KEYS.INSTANCE_HEALTH, health);
-    return { resultSet, error: resultSet ? null : lastError || 'No search server reachable right now' };
+    return { resultSet, throttled: throttled && !resultSet, error: resultSet ? null : lastError || 'No search server reachable right now' };
 }
 
 function buildResultSet(query, instance, engine, startTime, results, error) {

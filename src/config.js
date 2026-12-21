@@ -17,6 +17,14 @@ export const CONFIG = {
     SAVE_DATA_MIN_INTERVAL_MINUTES: 10,
     PAUSE_STEP_MS: HOUR_MS,
 
+    // Bandwidth guard: at most this many outbound requests (searches, Suggest,
+    // the instance list) in any window. Most requests to some instances end
+    // in an anti-bot check, so a crawl that fails would otherwise cost several.
+    MAX_REQUESTS_PER_WINDOW: 4,
+    REQUEST_WINDOW_MS: MINUTE_MS,
+    // After a crawl that found nothing, the interval doubles, up to this.
+    CRAWL_BACKOFF_MAX_MS: 30 * MINUTE_MS,
+
     // Query pool: Google Suggest is called at most once per crawl, and only
     // when fewer than this many queries are left to search.
     QUERY_POOL_LOW_WATER: 20,

@@ -5,6 +5,7 @@
 
 import { CONFIG } from "./config.js";
 import { search } from "./search.js";
+import { recordRequest, takeRequest } from "./rate-limit.js";
 import { addSuggestions, fetchSuggestions, pickRandom, pickSuggestQuery, takeQuery } from "./queries.js";
 import { KEYS, getUserId, retrieveMany, store, storeMany } from "./storage.js";
 import { currentStats, getDateString, recordSearchInStats, recordUploadInStats } from "./stats.js";
@@ -42,6 +43,9 @@ async function topUpQueryPool({ pool, terms, searchedQueries }) {
     if (pool.length >= CONFIG.QUERY_POOL_LOW_WATER) {
         return { pool, terms, entries: [] };
     }
+    if (!await takeRequest()) {
+        return { pool, terms, entries: [] };
+    }
     const { term, query } = pickSuggestQuery(terms);
     try {
         const suggestions = await fetchSuggestions(query);
@@ -66,7 +70,7 @@ export async function crawl() {
     }
 
     const stored = await retrieveMany([
-        KEYS.QUERY_POOL, KEYS.TERMS, KEYS.SEARCHED_QUERIES, KEYS.PENDING_SUGGESTIONS, KEYS.STATS,
+        KEYS.QUERY_POOL, KEYS.TERMS, KEYS.SEARCHED_QUERIES, KEYS.PENDING_SUGGESTIONS, KEYS.STATS, KEYS.FAILED_CRAWLS,
     ]);
     const searchedQueries = stored[KEYS.SEARCHED_QUERIES] || [];
     const topUp = await topUpQueryPool({
@@ -88,7 +92,12 @@ export async function crawl() {
     });
 
     console.log(`Searching for "${query}"`);
-    const { resultSet, error } = await search(query);
+    const { resultSet, error, throttled } = await search(query);
+    // Consecutive crawls that found nothing make the scheduler back off. Running
+    // out of request budget says nothing about the servers, so it doesn't count.
+    if (!throttled) {
+        await store(KEYS.FAILED_CRAWLS, resultSet?.success ? 0 : (stored[KEYS.FAILED_CRAWLS] || 0) + 1);
+    }
     if (!resultSet) {
         // Nothing to record (unreachable, or only anti-bot checks). Keep the query for later.
         console.warn(`Search for "${query}" gave up: ${error}`);
@@ -112,6 +121,7 @@ export async function crawl() {
 }
 
 async function postDataset(payload) {
+    await recordRequest();
     try {
         const response = await fetch(CONFIG.BACKEND_ENDPOINT, {
             method: 'POST',

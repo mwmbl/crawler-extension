@@ -14,6 +14,7 @@ import { crawl, upload } from "./crawler.js";
 import { KEYS, retrieveMany } from "./storage.js";
 import { CONFIG } from "./config.js";
 import { effectiveIntervalMinutes, isPaused, prefersSavingData } from "./timing.js";
+import { backedOffIntervalMs, budgetFreeAt } from "./budget.js";
 
 export const TICK_ALARM = 'crawler-tick';
 
@@ -48,9 +49,14 @@ function crawlDueAt(state, paused, now, config) {
     if (!state.lastCrawlTime) {
         return 0;
     }
-    const intervalMs = effectiveIntervalMinutes(state.intervalMinutes, state.saveData, config) * MINUTE_MS;
+    const intervalMs = backedOffIntervalMs(
+        effectiveIntervalMinutes(state.intervalMinutes, state.saveData, config) * MINUTE_MS,
+        state.failedCrawls,
+        config,
+    );
     // A last crawl time in the future means the clock went backwards; don't wait for it.
-    return Math.min(state.lastCrawlTime, now) + intervalMs;
+    const intervalEnd = Math.min(state.lastCrawlTime, now) + intervalMs;
+    return Math.max(intervalEnd, budgetFreeAt(state.requestLog, now, config));
 }
 
 /**
@@ -76,6 +82,7 @@ export function decideNextAction(state, now, config = CONFIG) {
 export async function loadSchedulerState() {
     const stored = await retrieveMany([
         KEYS.PAUSED_UNTIL, KEYS.INTERVAL_MINUTES, KEYS.LAST_CRAWL_TIME, KEYS.PENDING_SEARCHES, KEYS.UPLOAD_RETRY_AT,
+        KEYS.REQUEST_LOG, KEYS.FAILED_CRAWLS,
     ]);
     const pendingSearches = stored[KEYS.PENDING_SEARCHES] || [];
     return {
@@ -85,6 +92,8 @@ export async function loadSchedulerState() {
         pendingSearchCount: pendingSearches.length,
         oldestPendingTime: pendingSearches.length > 0 ? pendingSearches[0].timestamp : null,
         uploadRetryAt: stored[KEYS.UPLOAD_RETRY_AT] || null,
+        requestLog: stored[KEYS.REQUEST_LOG] || [],
+        failedCrawls: stored[KEYS.FAILED_CRAWLS] || 0,
         saveData: prefersSavingData(),
     };
 }

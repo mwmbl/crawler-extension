@@ -7,6 +7,9 @@ const config = {
   SAVE_DATA_MIN_INTERVAL_MINUTES: 10,
   UPLOAD_BATCH_SIZE: 10,
   UPLOAD_MAX_AGE_MS: 30 * MINUTE,
+  MAX_REQUESTS_PER_WINDOW: 4,
+  REQUEST_WINDOW_MS: MINUTE,
+  CRAWL_BACKOFF_MAX_MS: 30 * MINUTE,
 };
 const now = Date.UTC(2026, 11, 18, 12, 0, 0);
 
@@ -18,6 +21,8 @@ const state = (overrides = {}) => ({
   oldestPendingTime: null,
   uploadRetryAt: null,
   saveData: false,
+  requestLog: [],
+  failedCrawls: 0,
   ...overrides,
 });
 
@@ -33,6 +38,21 @@ describe('decideNextAction', () => {
   test('keeps searches at least 10 minutes apart when the browser asks to save data', () => {
     expect(decide({ lastCrawlTime: now - 5 * MINUTE, saveData: true }))
       .toEqual({ type: ACTIONS.WAIT, until: now + 5 * MINUTE });
+  });
+
+  test('backs off after crawls that found nothing, up to a cap, and resets after a success', () => {
+    const last = now - 2 * MINUTE;
+    expect(decide({ lastCrawlTime: last, failedCrawls: 1 })).toEqual({ type: ACTIONS.WAIT, until: last + 4 * MINUTE });
+    expect(decide({ lastCrawlTime: last, failedCrawls: 3 })).toEqual({ type: ACTIONS.WAIT, until: last + 16 * MINUTE });
+    expect(decide({ lastCrawlTime: last, failedCrawls: 10 })).toEqual({ type: ACTIONS.WAIT, until: last + 30 * MINUTE });
+    expect(decide({ lastCrawlTime: last, failedCrawls: 0 }).type).toBe(ACTIONS.CRAWL);
+  });
+
+  test('waits for the request budget to free up before crawling', () => {
+    const requestLog = [now - 50 * 1000, now - 40 * 1000, now - 30 * 1000, now - 20 * 1000];
+    expect(decide({ lastCrawlTime: now - 5 * MINUTE, requestLog }))
+      .toEqual({ type: ACTIONS.WAIT, until: now + 10 * 1000 });
+    expect(decide({ lastCrawlTime: now - 5 * MINUTE, requestLog: requestLog.slice(1) }).type).toBe(ACTIONS.CRAWL);
   });
 
   test('does not wait for a last crawl time in the future (clock went backwards)', () => {
