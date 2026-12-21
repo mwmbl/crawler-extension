@@ -2,6 +2,8 @@ export const KEYS = {
   PAUSED_UNTIL: 'paused_until',
   INTERVAL_MINUTES: 'crawl_interval_minutes',
   LAST_CRAWL_TIME: 'last_crawl_time',
+  REQUEST_LOG: 'request_log',
+  FAILED_CRAWLS: 'failed_crawls',
   QUERY_POOL: 'query_pool',
   TERMS: 'terms',
   SEARCHED_QUERIES: 'searched_queries',

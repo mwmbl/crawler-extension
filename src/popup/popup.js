@@ -2,9 +2,10 @@ import { CONFIG } from "~/config";
 import { KEYS, retrieveMany, store, removeKeys } from "~/storage";
 import { currentStats } from "~/stats";
 import { effectiveIntervalMinutes, isPaused, prefersSavingData } from "~/timing";
+import { backedOffIntervalMs, budgetFreeAt } from "~/budget";
 
 const MINUTE_MS = 60 * 1000;
-const WATCHED_KEYS = [KEYS.PAUSED_UNTIL, KEYS.INTERVAL_MINUTES, KEYS.LAST_CRAWL_TIME, KEYS.STATS, KEYS.ACTIVITY];
+const WATCHED_KEYS = [KEYS.PAUSED_UNTIL, KEYS.INTERVAL_MINUTES, KEYS.LAST_CRAWL_TIME, KEYS.FAILED_CRAWLS, KEYS.REQUEST_LOG, KEYS.STATS, KEYS.ACTIVITY];
 
 const elements = {
   status: document.querySelector('.status'),
@@ -64,8 +65,11 @@ function renderStatus(now) {
     return;
   }
 
-  const intervalMs = effectiveIntervalMinutes(state.intervalMinutes, prefersSavingData()) * MINUTE_MS;
-  const nextCrawl = (state.lastCrawlTime || 0) + intervalMs;
+  const intervalMs = backedOffIntervalMs(
+    effectiveIntervalMinutes(state.intervalMinutes, prefersSavingData()) * MINUTE_MS,
+    state.failedCrawls,
+  );
+  const nextCrawl = Math.max((state.lastCrawlTime || 0) + intervalMs, budgetFreeAt(state.requestLog, now));
   elements.statusText.textContent = 'Helping Mwmbl';
   const lastSearch = (state.activity || []).find(entry => entry.kind === 'search');
   const next = nextCrawl > now ? `Next search in ${formatCountdown(nextCrawl - now)}.` : 'Searching now…';
@@ -110,6 +114,8 @@ async function load() {
     pausedUntil: stored[KEYS.PAUSED_UNTIL] || null,
     intervalMinutes: stored[KEYS.INTERVAL_MINUTES] || CONFIG.DEFAULT_INTERVAL_MINUTES,
     lastCrawlTime: stored[KEYS.LAST_CRAWL_TIME] || null,
+    failedCrawls: stored[KEYS.FAILED_CRAWLS] || 0,
+    requestLog: stored[KEYS.REQUEST_LOG] || [],
     stats: stored[KEYS.STATS],
     activity: stored[KEYS.ACTIVITY] || [],
   };

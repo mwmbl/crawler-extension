@@ -119,6 +119,13 @@ describe('crawl and upload', () => {
       return fakeFetch(url, options);
     };
 
+    // A fresh instance list, so the request budget isn't spent on downloading it.
+    storage[KEYS.INSTANCES] = { fetchedAt: Date.now(), instances: [
+      { url: 'https://walled.example/', engines: ['bing'] },
+      { url: 'https://teapot.example/', engines: ['bing'] },
+      { url: 'https://searx.example/', engines: ['bing'] },
+    ] };
+
     // Always pick the first available instance, so the walled ones are tried first.
     const random = Math.random;
     const { log, warn } = console;
@@ -190,6 +197,47 @@ describe('crawl and upload', () => {
     expect(storage[KEYS.STATS]).toBeUndefined();
   });
 
+  test('stops contacting servers once the request budget is used up, keeping the query', async () => {
+    storage[KEYS.INSTANCES] = { fetchedAt: Date.now(), instances: Array.from({ length: 5 }, (_, i) => ({ url: `https://walled${i}.example/`, engines: ['bing'] })) };
+    storage[KEYS.QUERY_POOL] = Array.from({ length: 20 }, (_, i) => `query ${i}`);
+    storage[KEYS.REQUEST_LOG] = [Date.now() - 1000, Date.now() - 900, Date.now() - 800];
+    globalThis.fetch = async (url, options) => {
+      requests.push({ url: String(url), options });
+      return { ok: false, status: 418, url: String(url), text: async () => 'Checking you are not a bot' };
+    };
+
+    await crawl();
+
+    // Only one request was left in the budget, so only one instance was tried.
+    expect(requests).toHaveLength(1);
+    expect(storage[KEYS.REQUEST_LOG]).toHaveLength(4);
+    expect(storage[KEYS.QUERY_POOL]).toHaveLength(20);
+    expect(storage[KEYS.PENDING_SEARCHES]).toBeUndefined();
+  });
+
+  test('counts crawls that find nothing, so the scheduler can back off, but not budget stops', async () => {
+    storage[KEYS.INSTANCES] = { fetchedAt: Date.now(), instances: [{ url: 'https://searx.example/', engines: ['bing'] }] };
+    storage[KEYS.QUERY_POOL] = Array.from({ length: 20 }, (_, i) => `query ${i}`);
+    const blocked = async (url) => ({ ok: false, status: 418, url: String(url), text: async () => 'Checking you are not a bot' });
+    globalThis.fetch = blocked;
+    await crawl();
+    delete storage[KEYS.REQUEST_LOG];
+    delete storage[KEYS.INSTANCE_HEALTH];
+    await crawl();
+    expect(storage[KEYS.FAILED_CRAWLS]).toBe(2);
+
+    storage[KEYS.REQUEST_LOG] = Array(4).fill(Date.now());
+    delete storage[KEYS.INSTANCE_HEALTH];
+    await crawl();
+    expect(storage[KEYS.FAILED_CRAWLS]).toBe(2);
+
+    storage[KEYS.REQUEST_LOG] = [];
+    delete storage[KEYS.INSTANCE_HEALTH];
+    globalThis.fetch = fakeFetch;
+    await crawl();
+    expect(storage[KEYS.FAILED_CRAWLS]).toBe(0);
+  });
+
   test('does nothing while the browser is offline', async () => {
     const navigator = globalThis.navigator;
     Object.defineProperty(globalThis, 'navigator', { value: { onLine: false }, configurable: true });
@@ -205,6 +253,8 @@ describe('crawl and upload', () => {
 
   test('upload sends everything pending in the backend format, then clears it', async () => {
     await crawl();
+    // Real crawls are further apart than the request budget's window.
+    delete storage[KEYS.REQUEST_LOG];
     await crawl();
     await upload();
 
