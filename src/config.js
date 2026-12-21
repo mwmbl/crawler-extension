@@ -104,6 +104,8 @@ export const CONFIG = {
     INSTANCE_COOLDOWN_BASE_MS: 30 * MINUTE_MS,
     INSTANCE_COOLDOWN_MAX_MS: 24 * HOUR_MS,
     INSTANCE_BLOCKED_COOLDOWN_MS: 24 * HOUR_MS,
+    // Only the test build's local mock instance is plain http.
+    ALLOW_HTTP_INSTANCES: false,
 
     // Uploading: small, frequent batches so short browser sessions still count.
     UPLOAD_BATCH_SIZE: 10,
@@ -118,3 +120,18 @@ export const CONFIG = {
     ERROR_RETRY_MS: MINUTE_MS,
     ACTIVITY_LIMIT: 30,
 };
+
+// The browser-compatibility test build (npm run build:test) points every
+// endpoint at a local mock server, so automated runs never touch Mwmbl or
+// real search servers, and uploads after each search so a run is quick.
+// __TEST_SERVER__ is replaced at build time; it's '' in release builds.
+const TEST_SERVER = typeof __TEST_SERVER__ !== 'undefined' ? __TEST_SERVER__ : '';
+if (TEST_SERVER) {
+    Object.assign(CONFIG, {
+        BACKEND_ENDPOINT: `${TEST_SERVER}/dataset`,
+        SEARXNG_INSTANCES_URL: `${TEST_SERVER}/instances.json`,
+        GOOGLE_SUGGEST_ENDPOINT: `${TEST_SERVER}/suggest`,
+        ALLOW_HTTP_INSTANCES: true,
+        UPLOAD_BATCH_SIZE: 1,
+    });
+}

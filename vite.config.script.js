@@ -1,5 +1,5 @@
 import { defineConfig } from 'vite'
-import { r, isDev, target } from './scripts/utils';
+import { r, isDev, target, testServer, outDir } from './scripts/utils';
 
 // Builds a single extension script (ENTRY env var, currently only 'background')
 // as one self-contained file. Firefox's MV2 background scripts are classic
@@ -16,6 +16,7 @@ export default defineConfig(() => ({
   publicDir: false,
   define: {
     __DEV__: isDev,
+    __TEST_SERVER__: JSON.stringify(testServer),
   },
   resolve: {
     alias: {
@@ -24,7 +25,7 @@ export default defineConfig(() => ({
   },
   base: '/',
   build: {
-    outDir: r('dist', target),
+    outDir,
     emptyOutDir: false,
     minify: false,
     sourcemap: isDev ? 'inline' : false,

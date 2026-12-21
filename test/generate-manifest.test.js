@@ -1,5 +1,5 @@
 import { expect, test, describe } from 'vitest'
-import { buildManifest, deepMerge } from '../scripts/generate-manifest'
+import { buildManifest, deepMerge, addTestServerPermission } from '../scripts/generate-manifest'
 
 describe('deepMerge', () => {
   test('merges plain objects recursively, overlay wins on conflicts', () => {
@@ -47,5 +47,22 @@ describe('buildManifest', () => {
   test('overrides the version when one is given, and rejects invalid versions', () => {
     expect(buildManifest('chromium', '0.8.3').version).toBe('0.8.3');
     expect(() => buildManifest('firefox', '0.8.3-beta')).toThrow(/Invalid extension version/);
+  });
+});
+
+describe('addTestServerPermission', () => {
+  test('gives the MV3 build host access to the mock server', () => {
+    const manifest = addTestServerPermission(buildManifest('chromium'), 'http://127.0.0.1:8737');
+    expect(manifest.host_permissions).toEqual(['https://*/', 'http://127.0.0.1:8737/*']);
+  });
+
+  test('gives the MV2 build host access to the mock server', () => {
+    const manifest = addTestServerPermission(buildManifest('firefox'), 'http://127.0.0.1:8737');
+    expect(manifest.permissions).toEqual(['storage', 'alarms', 'https://*/', 'http://127.0.0.1:8737/*']);
+  });
+
+  test('release manifests have no test server permission', () => {
+    expect(JSON.stringify(buildManifest('chromium'))).not.toContain('127.0.0.1');
+    expect(JSON.stringify(buildManifest('firefox'))).not.toContain('127.0.0.1');
   });
 });
