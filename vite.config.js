@@ -44,8 +44,8 @@ export default defineConfig(({ command }) => ({
       mangle: false,
     },
     rollupOptions: {
-      // background.js and content.js are built separately as self-contained
-      // scripts by vite.config.script.js.
+      // background.js is built separately as a self-contained script by
+      // vite.config.script.js.
       input: {
         popup: r('src/popup/index.html')
       },

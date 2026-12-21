@@ -51,7 +51,18 @@ Date: 2026-12-17
       directly; in Chrome MV3, content-script fetches are subject to the page's
       CORS, so the "enhanced results" feature on mwmbl.org likely needs to
       proxy that fetch through the service worker via `src/messaging.js`.
-- [ ] Phase 5 — scheduler tests + manual smoke test
+- [x] **Revamp for non-technical users** (done 2026-12-19, issue #51): the daily
+      cycle (Suggest burst, two searches, sleep until tomorrow) is replaced by a
+      continuous crawl: one search per interval (default 1 minute), with at most
+      one Google Suggest request when the query pool runs low, and uploads in
+      small batches with backoff. SearXNG instances and engines are chosen from
+      searx.space's measurements instead of forcing `engines=google`. The
+      popup is now status + counters + interval + pause/resume. The mwmbl.org
+      content script ("Search Google") is gone, which also removes the Phase 4
+      CORS gap. Scheduler, instance-selection and crawl/upload tests use a
+      fake `chrome` API.
+- [ ] Phase 5 — manual smoke test in Chrome (verify the SW idles out, alarms
+      still fire, and the popup reflects progress)
 - [ ] Phase 6 — Chrome Web Store review prep
 
 ## Context
