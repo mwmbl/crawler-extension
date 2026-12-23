@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [firefox, chrome-for-testing, chrome, edge, brave, opera, vivaldi, yandex]
+        browser: [firefox, chrome, edge, brave, opera, vivaldi, yandex]
     steps:
       - uses: actions/checkout@v4
 
@@ -41,18 +41,13 @@ jobs:
       - name: Build the test build
         run: npm run build:test
 
-      # Downloads the browser's official Linux build into .cache/browsers.
-      # Firefox is preinstalled on the runner, and has no installer.
+      # Adds the browser's official apt repository and installs it; apt
+      # handles its dependencies too (e.g. Opera needs gsettings-desktop-schemas
+      # to not crash at startup, which this pulls in automatically).
+      # Firefox is preinstalled on the runner, and has no apt repo to add.
       - name: Install ${{ matrix.browser }}
         if: matrix.browser != 'firefox'
         run: node scripts/browser-tests/install.js ${{ matrix.browser }}
-
-      # Opera reads the GNOME desktop background at startup and crashes if its
-      # settings schema is missing. Installing Opera's package pulls it in;
-      # unpacking it, as the installer does, doesn't.
-      - name: Install Opera's dependencies
-        if: matrix.browser == 'opera'
-        run: sudo apt-get update && sudo apt-get install -y gsettings-desktop-schemas
 
       - name: Test ${{ matrix.browser }}
         env:

@@ -42,6 +42,8 @@ function formatCountdown(ms) {
   return minutes < 60 ? `${minutes} min` : formatMinutes(Math.round(minutes / 60) * 60);
 }
 
+const isUninteresting = (entry) => entry.ok && entry.results === 0;
+
 function describeActivity(entry) {
   if (entry.kind === 'upload') {
     return entry.ok
@@ -71,7 +73,7 @@ function renderStatus(now) {
   );
   const nextCrawl = Math.max((state.lastCrawlTime || 0) + intervalMs, budgetFreeAt(state.requestLog, now));
   elements.statusText.textContent = 'Helping Mwmbl';
-  const lastSearch = (state.activity || []).find(entry => entry.kind === 'search');
+  const lastSearch = (state.activity || []).find(entry => entry.kind === 'search' && !isUninteresting(entry));
   const next = nextCrawl > now ? `Next search in ${formatCountdown(nextCrawl - now)}.` : 'Searching now…';
   elements.statusDetail.textContent = lastSearch ? `${next} Last: ${describeActivity(lastSearch)}` : next;
 }
@@ -83,7 +85,7 @@ function renderStats(now) {
 }
 
 function renderActivity() {
-  const entries = state.activity || [];
+  const entries = (state.activity || []).filter(entry => !isUninteresting(entry));
   elements.activity.replaceChildren(...(entries.length > 0 ? entries : [null]).map(entry => {
     const item = document.createElement('li');
     if (!entry) {

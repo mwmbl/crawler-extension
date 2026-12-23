@@ -20,7 +20,7 @@ const { execFileSync } = require('child_process');
 const puppeteer = require('puppeteer-core');
 
 const { r } = require('../utils');
-const { BROWSERS, findExecutable, envVarFor, installerFor } = require('./browsers');
+const { BROWSERS, findExecutable, envVarFor } = require('./browsers');
 const { createMockServer, RESULT_COUNT } = require('./mock-server');
 const { markdownTable } = require('./report');
 
@@ -29,7 +29,6 @@ const { markdownTable } = require('./report');
 // several runs can go at once.
 const BUILD_TEST_SERVER = 'http://127.0.0.1:8737';
 const RESULTS_DIR = process.env.RESULTS_DIR || r('test-results');
-const CACHE_DIR = r('.cache', 'browsers');
 
 // Firefox gives each add-on a random internal UUID for its moz-extension://
 // URLs; this pref fixes it so the tests can open the popup page.
@@ -229,7 +228,7 @@ async function testBrowser(spec, executablePath, { headless, dumpio }) {
   try {
     await check('launches', async () => {
       const options = launchOptions(spec.engine, executablePath, userDataDir, headless);
-      options.args = [...(options.args || []), ...(spec.extraArgs || []), ...(installerFor(spec)?.extraArgs || [])];
+      options.args = [...(options.args || []), ...(spec.extraArgs || [])];
       browser = await puppeteer.launch({ ...options, dumpio });
       report.engineVersion = await browser.version();
       report.version = productVersion(spec, executablePath) || report.engineVersion;
@@ -333,7 +332,7 @@ async function main() {
   const found = [];
   const missing = [];
   for (const spec of wanted) {
-    const executablePath = await findExecutable(spec, { cacheDir: CACHE_DIR });
+    const executablePath = findExecutable(spec);
     (executablePath ? found : missing).push({ ...spec, executablePath });
   }
 
