@@ -3,14 +3,19 @@
   "version": "0.0.0",
   "scripts": {
     "dev": "npm run build:firefox && (TARGET=firefox vite build --watch & TARGET=firefox ENTRY=background vite build --config vite.config.script.js --watch & wait)",
-    "build": "npm run build:firefox && npm run build:chromium",
+    "build": "NODE_ENV=production npm run build:firefox && NODE_ENV=production npm run build:chromium && npm run package",
     "build:firefox": "TARGET=firefox vite build && TARGET=firefox ENTRY=background vite build --config vite.config.script.js",
     "build:chromium": "TARGET=chromium vite build && TARGET=chromium ENTRY=background vite build --config vite.config.script.js",
+    "build:test": "TEST_SERVER=http://127.0.0.1:8737 npm run build:firefox && TEST_SERVER=http://127.0.0.1:8737 npm run build:chromium",
+    "package": "node scripts/package.js",
     "preview": "vite preview",
     "test": "vitest",
-    "coverage": "vitest --coverage"
+    "coverage": "vitest --coverage",
+    "test:browsers": "npm run build:test && node scripts/browser-tests/run.js",
+    "browsers:install": "node scripts/browser-tests/install.js"
   },
   "devDependencies": {
+    "puppeteer-core": "^26.3.0",
     "vite": "^2.7.2",
     "vitest": "^0.0.139",
     "web-ext": "^10.10.0"

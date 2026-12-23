@@ -1,6 +1,6 @@
 import { dirname, relative } from 'path'
 import { defineConfig,  } from 'vite'
-import { r, port, isDev, target } from './scripts/utils';
+import { r, port, isDev, target, testServer, outDir } from './scripts/utils';
 import { generateManifest } from './scripts/generate-manifest';
 
 export default defineConfig(({ command }) => ({
@@ -8,6 +8,7 @@ export default defineConfig(({ command }) => ({
   publicDir: r('public'),
   define: {
     __DEV__: isDev,
+    __TEST_SERVER__: JSON.stringify(testServer),
   },
   resolve: {
     alias: {
@@ -29,12 +30,12 @@ export default defineConfig(({ command }) => ({
       name: 'generate-manifest',
       apply: 'build',
       closeBundle() {
-        generateManifest(target, r('dist', target));
+        generateManifest(target, outDir, { testServer });
       },
     },
   ],
   build: {
-    outDir: r('dist', target),
+    outDir,
     // In watch mode (`npm run dev`) the script builds write to the same dir concurrently.
     emptyOutDir: !process.argv.includes('--watch'),
     minify: false,

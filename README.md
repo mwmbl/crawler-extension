@@ -45,7 +45,25 @@ On Android, crawling mostly happens while Firefox is open, because Android suspe
 background apps. Progress is saved, so the crawler continues where it left off.
 Chrome for Android doesn't support extensions.
 
-A Chromium/Manifest V3 build (for Chrome, Edge, Brave, and other Chromium-based browsers) is in progress (see [MV3_MIGRATION_PLAN.md](./MV3_MIGRATION_PLAN.md)); it builds (`npm run build:chromium`) and the background logic runs in an MV3 service worker, but it hasn't been smoke-tested in Chrome yet, so it isn't yet ready for day-to-day use.
+There is also a Chromium/Manifest V3 build (`npm run build:chromium`, see [MV3_MIGRATION_PLAN.md](./MV3_MIGRATION_PLAN.md)) for Chrome and Chromium-based browsers. It isn't in their stores yet; the zip is attached to each [GitHub release](../../releases).
+
+### Browser compatibility
+
+Tested automatically on Linux on 21 December 2026 (see [Browser compatibility tests](#browser-compatibility-tests)):
+
+| Browser | Version tested | Build | Works |
+|---|---|---|---|
+| Firefox | 162.0 | Firefox (MV2) | ✅ |
+| Google Chrome | 159.0.8154.112 | Chromium (MV3) | ✅ |
+| Microsoft Edge | 159.0.4402.72 | Chromium (MV3) | ✅ |
+| Brave | 1.101.67 | Chromium (MV3) | ✅ |
+| Opera | 142.0.6098.45 | Chromium (MV3) | ✅ |
+| Vivaldi | 8.3.4191.64 | Chromium (MV3) | ✅ |
+| Yandex Browser | 26.11.1.1112 | Chromium (MV3) | ✅ |
+
+Not supported: Safari (it would need converting into a Safari app extension with Xcode), and
+mobile browsers other than Firefox for Android (Chrome, Samsung Internet and others don't
+support these extensions).
 
 
 
@@ -59,9 +77,18 @@ npm install
 npm run build
 ```
 
-This builds both browser flavors: `dist/firefox` (Manifest V2) and `dist/chromium`
-(Manifest V3 — work in progress, see [MV3_MIGRATION_PLAN.md](./MV3_MIGRATION_PLAN.md)).
-To build just one, use `npm run build:firefox` or `npm run build:chromium`.
+This makes a production build of both browser flavors and packages them:
+
+- `dist/firefox` (Manifest V2) and `dist/chromium` (Manifest V3, work in progress, see
+  [MV3_MIGRATION_PLAN.md](./MV3_MIGRATION_PLAN.md)): unpacked builds to load locally for testing.
+- `release/`: the files to upload to the stores. `mwmbl-crawler-firefox-<version>.zip` goes to
+  addons.mozilla.org, along with `mwmbl-crawler-source-<version>.zip` (the source code AMO's
+  reviewers ask for; it's made from the last commit, so uncommitted changes aren't in it).
+  `mwmbl-crawler-chromium-<version>.zip` goes to the Chrome Web Store and other Chromium stores.
+
+To build just one flavor without packaging, use `npm run build:firefox` or
+`npm run build:chromium` (these are development builds, with inline source maps).
+`npm run package` re-zips whatever is in `dist/`.
 
 Releases are automated: every merge to `main` runs the tests, builds both flavors,
 and publishes a GitHub Release (`vMAJOR.MINOR.PATCH`) with zipped Firefox and Chromium
@@ -108,3 +135,37 @@ To see the extension's logs, use desktop Firefox: open `about:debugging` → Set
 Devices, connect to the phone in the sidebar (accept the prompt on the phone), then click
 **Inspect** next to the extension under Extensions. `adb logcat -s GeckoConsole` also
 shows console output.
+
+
+Browser compatibility tests
+---------------------------
+
+`npm run test:browsers` installs the extension in every supported browser it can find and
+checks, end to end, that it works there. For each browser, it checks that the extension:
+installs, searches by itself, uploads the results, shows them in the popup, and wakes up
+from an alarm for the next search after its background context has been unloaded. It takes
+about 3 minutes a browser.
+
+It uses a test build (`npm run build:test`, in `dist/<target>-test`) that talks only to a
+local mock of the search servers, Google Suggest and the Mwmbl API
+(`scripts/browser-tests/mock-server.js`), and each browser runs behind a dead proxy, so
+nothing reaches real servers.
+
+```
+npm run browsers:install               # download browsers into .cache/browsers (no root needed)
+npm run browsers:install -- brave      # or just some
+npm run test:browsers                  # test every browser found
+npm run test:browsers -- --jobs=4      # four at a time
+npm run test:browsers -- firefox edge  # just these
+node scripts/browser-tests/run.js --list   # which browsers were found, and where
+```
+
+Browsers are found through an environment variable (e.g. `BRAVE_BIN=/path/to/brave`),
+on `PATH`, or in `.cache/browsers`. `browsers:install` downloads each browser's official
+Linux build from its vendor (`scripts/browser-tests/installers/<id>.js`); Firefox has no
+installer and is used from the system. Results are written to `test-results/browsers.md`
+and `test-results/browsers.json`.
+
+The [Browser compatibility workflow](.github/workflows/browser-tests.yml) runs the same tests,
+one job per browser, on pull requests, on pushes to `main` and every Monday, and writes the
+table to the run's summary.

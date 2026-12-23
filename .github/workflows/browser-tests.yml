@@ -1,0 +1,92 @@
+name: Browser compatibility
+
+# Installs the extension in each browser and checks it really works there,
+# against a local mock of every server it talks to (scripts/browser-tests/).
+# Runs weekly too, since browsers update without the extension changing.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    name: ${{ matrix.browser }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, chrome-for-testing, chrome, edge, brave, opera, vivaldi, yandex]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # Ubuntu 24.04 stops unprivileged user namespaces, which Chromium's sandbox needs.
+      - name: Allow the Chromium sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Build the test build
+        run: npm run build:test
+
+      # Downloads the browser's official Linux build into .cache/browsers.
+      # Firefox is preinstalled on the runner, and has no installer.
+      - name: Install ${{ matrix.browser }}
+        if: matrix.browser != 'firefox'
+        run: node scripts/browser-tests/install.js ${{ matrix.browser }}
+
+      # Opera reads the GNOME desktop background at startup and crashes if its
+      # settings schema is missing. Installing Opera's package pulls it in;
+      # unpacking it, as the installer does, doesn't.
+      - name: Install Opera's dependencies
+        if: matrix.browser == 'opera'
+        run: sudo apt-get update && sudo apt-get install -y gsettings-desktop-schemas
+
+      - name: Test ${{ matrix.browser }}
+        env:
+          RESULTS_DIR: test-results/${{ matrix.browser }}
+        run: node scripts/browser-tests/run.js ${{ matrix.browser }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-results-${{ matrix.browser }}
+          path: test-results/${{ matrix.browser }}
+          if-no-files-found: ignore
+
+  summary:
+    needs: browser
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: browser-results-*
+          path: results
+
+      - name: Write the compatibility table
+        run: |
+          dirs=$(find results -name browsers.json -printf '%h\n' | sort)
+          if [ -z "$dirs" ]; then
+            echo "No browser produced results." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          {
+            echo "## Browser compatibility"
+            echo
+            node scripts/browser-tests/report.js $dirs
+          } >> "$GITHUB_STEP_SUMMARY"

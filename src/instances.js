@@ -43,7 +43,7 @@ export function selectInstances(instancesJson, minSuccessPercentage = CONFIG.INS
                 url,
                 engines: RANKING_ENGINES.filter(engine => workingEngines.includes(engine)),
                 successPercentage: search.success_percentage || 0,
-                usable: url.startsWith('https://') &&
+                usable: (url.startsWith('https://') || (CONFIG.ALLOW_HTTP_INSTANCES && url.startsWith('http://'))) &&
                     instance?.http?.status_code === 200 &&
                     (!instance.network_type || instance.network_type === 'normal'),
             };
