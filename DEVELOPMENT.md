@@ -10,9 +10,18 @@ npm install
 npm run build
 ```
 
-This builds both browser flavors: `dist/firefox` (Manifest V2) and `dist/chromium`
-(Manifest V3 — work in progress, see [MV3_MIGRATION_PLAN.md](./MV3_MIGRATION_PLAN.md)).
-To build just one, use `npm run build:firefox` or `npm run build:chromium`.
+This makes a production build of both browser flavors and packages them:
+
+- `dist/firefox` (Manifest V2) and `dist/chromium` (Manifest V3 — work in progress, see
+  [MV3_MIGRATION_PLAN.md](./MV3_MIGRATION_PLAN.md)): unpacked builds to load locally for testing.
+- `release/`: the files to upload to the stores. `mwmbl-crawler-firefox-<version>.zip` goes to
+  addons.mozilla.org, along with `mwmbl-crawler-source-<version>.zip` (the source code AMO's
+  reviewers ask for; it's made from the last commit, so uncommitted changes aren't in it).
+  `mwmbl-crawler-chromium-<version>.zip` goes to the Chrome Web Store and other Chromium stores.
+
+To build just one flavor without packaging, use `npm run build:firefox` or
+`npm run build:chromium` (these are development builds, with inline source maps).
+`npm run package` re-zips whatever is in `dist/`.
 
 Both manifests are generated from shared fragments in [manifest/](./manifest)
 (`base.json` plus a `firefox.json` or `chromium.json` overlay) so the two browser

@@ -36,7 +36,8 @@ jobs:
         id: version
         run: echo "version=$(node scripts/next-version.js)" >> "$GITHUB_OUTPUT"
 
-      - name: Build
+      # Builds dist/<target> and zips them into release/ (scripts/package.js).
+      - name: Build and package
         env:
           NODE_ENV: production
           EXTENSION_VERSION: ${{ steps.version.outputs.version }}
@@ -45,20 +46,12 @@ jobs:
       - name: Lint Firefox build
         run: npx web-ext lint --source-dir dist/firefox
 
-      - name: Package
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          mkdir -p release
-          for target in firefox chromium; do
-            (cd "dist/$target" && zip -qr "../../release/mwmbl-crawler-$target-$VERSION.zip" .)
-          done
-          ls -l release
-
       - uses: actions/upload-artifact@v4
         with:
           name: extension-${{ steps.version.outputs.version }}
-          path: release/*.zip
+          path: |
+            release/mwmbl-crawler-firefox-*.zip
+            release/mwmbl-crawler-chromium-*.zip
 
       - name: Publish GitHub release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -66,7 +59,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          gh release create "v$VERSION" release/*.zip \
+          gh release create "v$VERSION" \
+            "release/mwmbl-crawler-firefox-$VERSION.zip" \
+            "release/mwmbl-crawler-chromium-$VERSION.zip" \
             --target "$GITHUB_SHA" \
             --title "v$VERSION" \
             --generate-notes
@@ -95,12 +90,11 @@ jobs:
           AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
           AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
         run: |
-          git archive --format=zip -o "mwmbl-crawler-source-$VERSION.zip" HEAD
           npx web-ext sign \
             --source-dir dist/firefox \
             --artifacts-dir web-ext-artifacts \
             --channel listed \
-            --upload-source-code "mwmbl-crawler-source-$VERSION.zip" \
+            --upload-source-code "release/mwmbl-crawler-source-$VERSION.zip" \
             --approval-timeout 0 \
             --api-key "$AMO_JWT_ISSUER" \
             --api-secret "$AMO_JWT_SECRET"
