@@ -62,6 +62,42 @@ Devices, connect to the phone in the sidebar (accept the prompt on the phone), t
 **Inspect** next to the extension under Extensions. `adb logcat -s GeckoConsole` also
 shows console output.
 
+Browser compatibility tests
+---------------------------
+
+`npm run test:browsers` installs the extension in every supported browser it can find and
+checks, end to end, that it works there. For each browser, it checks that the extension:
+installs, searches by itself, uploads the results, shows them in the popup, and wakes up
+from an alarm for the next search after its background context has been unloaded. It takes
+about 3 minutes a browser.
+
+It uses a test build (`npm run build:test`, in `dist/<target>-test`) that talks only to a
+local mock of the search servers, Google Suggest and the Mwmbl API
+(`scripts/browser-tests/mock-server.js`), and each browser runs behind a dead proxy, so
+nothing reaches real servers.
+
+```
+npm run browsers:install               # install every browser via its official apt repo (needs sudo)
+npm run browsers:install -- brave      # or just some
+npm run test:browsers                  # test every browser found
+npm run test:browsers -- --jobs=4      # four at a time
+npm run test:browsers -- firefox edge  # just these
+node scripts/browser-tests/run.js --list   # which browsers were found, and where
+```
+
+Browsers are found through an environment variable (e.g. `BRAVE_BIN=/path/to/brave`) or
+on `PATH`. `browsers:install` adds each browser's official apt repository (signing key plus
+a `deb` line, as listed in `scripts/browser-tests/browsers.js`) and installs it with
+`apt-get`, so it ends up on `PATH`, along with the browser's own dependencies and any
+`extraPackages` it lists for runtime dependencies the browser's own package doesn't declare
+(e.g. Opera needs `gsettings-desktop-schemas` to not crash at startup, but doesn't depend on
+it). Firefox has no apt repo to add and is used from the system. Results are written to
+`test-results/browsers.md` and `test-results/browsers.json`.
+
+The [Browser compatibility workflow](.github/workflows/browser-tests.yml) runs the same tests,
+one job per browser, on pull requests, on pushes to `main` and every Monday, and writes the
+table to the run's summary.
+
 Releases
 --------
 

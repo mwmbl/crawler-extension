@@ -65,16 +65,27 @@ function buildManifest(target, version = process.env.EXTENSION_VERSION) {
 }
 
 /**
+ * The test build talks to a local mock server over plain http, which the
+ * https-only host permission doesn't cover, so it also gets that origin.
+ */
+function addTestServerPermission(manifest, testServer) {
+  const pattern = `${new URL(testServer).origin}/*`;
+  const key = manifest.manifest_version === 3 ? 'host_permissions' : 'permissions';
+  return { ...manifest, [key]: [...(manifest[key] || []), pattern] };
+}
+
+/**
  * Builds the manifest for the given target and writes it to <outDir>/manifest.json.
  */
-function generateManifest(target, outDir) {
-  const manifest = buildManifest(target);
+function generateManifest(target, outDir, { testServer } = {}) {
+  const built = buildManifest(target);
+  const manifest = testServer ? addTestServerPermission(built, testServer) : built;
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
   return manifest;
 }
 
-module.exports = { buildManifest, generateManifest, deepMerge };
+module.exports = { buildManifest, generateManifest, deepMerge, addTestServerPermission };
 
 // Allow running directly for manual inspection, e.g. `node scripts/generate-manifest.js chromium`
 if (require.main === module) {

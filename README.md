@@ -29,6 +29,30 @@ Installation
 Currently only Firefox is supported for end users, on desktop and on Android (Firefox 142+).
 Install from [Mozilla add-ons](https://addons.mozilla.org/en-GB/firefox/addon/mwmbl-web-crawler/).
 
+On Android, crawling mostly happens while Firefox is open, because Android suspends
+background apps. Progress is saved, so the crawler continues where it left off.
+Chrome for Android doesn't support extensions.
+
+There is also a Chromium/Manifest V3 build (`npm run build:chromium`, see [MV3_MIGRATION_PLAN.md](./MV3_MIGRATION_PLAN.md)) for Chrome and Chromium-based browsers. It isn't in their stores yet; the zip is attached to each [GitHub release](../../releases).
+
+### Browser compatibility
+
+Tested automatically on Linux on 21 December 2026 (see [Browser compatibility tests](./DEVELOPMENT.md#browser-compatibility-tests)):
+
+| Browser | Version tested | Build | Works |
+|---|---|---|---|
+| Firefox | 162.0 | Firefox (MV2) | ✅ |
+| Google Chrome | 159.0.8154.112 | Chromium (MV3) | ✅ |
+| Microsoft Edge | 159.0.4402.72 | Chromium (MV3) | ✅ |
+| Brave | 1.101.67 | Chromium (MV3) | ✅ |
+| Opera | 142.0.6098.45 | Chromium (MV3) | ✅ |
+| Vivaldi | 8.3.4191.64 | Chromium (MV3) | ✅ |
+| Yandex Browser | 26.11.1.1112 | Chromium (MV3) | ✅ |
+
+Not supported: Safari (it would need converting into a Safari app extension with Xcode), and
+mobile browsers other than Firefox for Android (Chrome, Samsung Internet and others don't
+support these extensions).
+
 Contributing
 ------------
 
