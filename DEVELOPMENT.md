@@ -77,7 +77,7 @@ local mock of the search servers, Google Suggest and the Mwmbl API
 nothing reaches real servers.
 
 ```
-npm run browsers:install               # download browsers into .cache/browsers (no root needed)
+npm run browsers:install               # install every browser via its official apt repo (needs sudo)
 npm run browsers:install -- brave      # or just some
 npm run test:browsers                  # test every browser found
 npm run test:browsers -- --jobs=4      # four at a time
@@ -85,11 +85,14 @@ npm run test:browsers -- firefox edge  # just these
 node scripts/browser-tests/run.js --list   # which browsers were found, and where
 ```
 
-Browsers are found through an environment variable (e.g. `BRAVE_BIN=/path/to/brave`),
-on `PATH`, or in `.cache/browsers`. `browsers:install` downloads each browser's official
-Linux build from its vendor (`scripts/browser-tests/installers/<id>.js`); Firefox has no
-installer and is used from the system. Results are written to `test-results/browsers.md`
-and `test-results/browsers.json`.
+Browsers are found through an environment variable (e.g. `BRAVE_BIN=/path/to/brave`) or
+on `PATH`. `browsers:install` adds each browser's official apt repository (signing key plus
+a `deb` line, as listed in `scripts/browser-tests/browsers.js`) and installs it with
+`apt-get`, so it ends up on `PATH`, along with the browser's own dependencies and any
+`extraPackages` it lists for runtime dependencies the browser's own package doesn't declare
+(e.g. Opera needs `gsettings-desktop-schemas` to not crash at startup, but doesn't depend on
+it). Firefox has no apt repo to add and is used from the system. Results are written to
+`test-results/browsers.md` and `test-results/browsers.json`.
 
 The [Browser compatibility workflow](.github/workflows/browser-tests.yml) runs the same tests,
 one job per browser, on pull requests, on pushes to `main` and every Monday, and writes the
